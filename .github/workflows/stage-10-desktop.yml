@@ -38,6 +38,7 @@ jobs:
           S3_SECRET_ACCESS_KEY: CHATAPP_STORAGE_CANARY
           EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
           CHATAPP_DESKTOP_ALLOW_LOOPBACK: '1'
+          EXPO_PUBLIC_DESKTOP_TEST_DIAGNOSTICS: '1'
           CHATAPP_DESKTOP_SERVICE_ORIGINS: ''
       - run: npm run test -w @chatapp/desktop
       - name: Inspect renderer for secrets

@@ -83,10 +83,12 @@ function AccountData({
     let foreground = desktopBuild || AppState.currentState === 'active';
     let unsubscribe: (() => void) | undefined;
     let owned: Omit<Services, 'storageError'> | undefined;
+    let initializing = 'account scope';
     async function start() {
       const scope = scopeRef.current;
       const digest = await accountStorageDigest(scope);
       const files = accountFiles(digest);
+      initializing = 'SQLite migration';
       const db = await openAccountStorage(scope);
       if (!current) {
         await db.close();
@@ -139,6 +141,7 @@ function AccountData({
           store.notify();
         },
       });
+      initializing = 'realtime client';
       const incoming = new Set<(message: RealtimeMessage) => void>();
       const realtime = new RealtimeClient(
         manager,
@@ -169,6 +172,7 @@ function AccountData({
           };
         },
       };
+      initializing = 'outbox resume';
       await store.resumeAuth(Date.now());
       if (!current) return;
       setServices(owned);
@@ -202,7 +206,20 @@ function AccountData({
         void owned.drafts.flushAll().catch(() => undefined);
       }
     });
-    void start().catch(() => {
+    void start().catch((error: unknown) => {
+      if (
+        desktopBuild &&
+        process.env.EXPO_PUBLIC_DESKTOP_TEST_DIAGNOSTICS === '1'
+      ) {
+        console.error(
+          'Desktop account setup',
+          initializing,
+          error instanceof Error ? error.message : 'Unknown error',
+          error instanceof Error && error.cause instanceof Error
+            ? error.cause.message
+            : '',
+        );
+      }
       if (current) setInitializationFailed(true);
     });
     return () => {

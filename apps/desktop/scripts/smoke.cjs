@@ -131,6 +131,17 @@ async function launch(profile, verify, requireSignIn = true) {
     };
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(event.data);
+      if (
+        message.method === 'Runtime.consoleAPICalled' &&
+        message.params.args[0]?.value === 'Desktop account setup'
+      )
+        console.error(...message.params.args.map(({ value }) => value));
+      if (
+        message.method === 'Network.responseReceived' &&
+        message.params.response.url.endsWith('/v1/auth/login')
+      )
+        console.log(`Electron sign-in HTTP ${message.params.response.status}`);
+
       if (message.method === 'Runtime.exceptionThrown')
         console.error(
           message.params.exceptionDetails.exception?.description ||
