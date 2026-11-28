@@ -1,32 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, View } from 'react-native';
-import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { fetch } from 'expo/fetch';
 import {
   AppButton,
   AppHeader,
   AppScreen,
   AppText,
   Divider,
-  IconButton,
   Surface,
 } from '../src/components/primitives';
 import { LoadingState } from '../src/components/feedback';
 import { useSession } from '../src/auth/session-provider';
+import { useMessaging } from '../src/messaging/use-api';
+import { BackButton } from '../src/messaging/screen';
+import { ErrorState } from '../src/components/feedback';
 import {
   readNotificationPreferences,
   saveNotificationPreferences,
   type NativeNotificationPreferences,
 } from '../src/notifications/preferences';
-import { registerPushToken } from '../src/notifications/api';
+import {
+  registerPushToken,
+  unregisterPushDevice,
+} from '../src/notifications/api';
 import { setNotificationPresentation } from '../src/notifications/runtime';
 import { useTheme } from '../src/design/theme';
 import { space } from '../src/design/tokens';
 
 export default function NotificationSettings() {
   const { manager, state } = useSession();
+  const { api } = useMessaging();
   const { colors } = useTheme();
   const [preferences, setPreferences] =
     useState<NativeNotificationPreferences | null>(null);
@@ -46,7 +50,6 @@ export default function NotificationSettings() {
     setPreferences(saved);
     setGranted(permission.granted);
     setCanAskAgain(permission.canAskAgain);
-    setNotificationPresentation(saved.enabled && permission.granted);
   }, []);
 
   useEffect(() => {
@@ -58,25 +61,6 @@ export default function NotificationSettings() {
     });
     return () => subscription.remove();
   }, [refresh]);
-
-  async function setServerPreference(enabled: boolean) {
-    await manager.authorized(async (access) => {
-      const url = `${manager.origin}/v1/notifications/preferences`;
-      const response = await fetch(url, {
-        method: 'PUT',
-        redirect: 'error',
-        credentials: 'omit',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${access}`,
-        },
-        body: JSON.stringify({ enabled }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!response.ok) throw new Error('Server preference unavailable.');
-    });
-  }
 
   async function enable() {
     if (!preferences || busy) return;
@@ -120,7 +104,6 @@ export default function NotificationSettings() {
         );
         return;
       }
-      await setServerPreference(false);
       const token = await Notifications.getExpoPushTokenAsync({ projectId });
       await registerPushToken(
         manager,
@@ -128,7 +111,7 @@ export default function NotificationSettings() {
         token.data,
         Platform.OS as 'ios' | 'android',
       );
-      await setServerPreference(true);
+      await api.notificationPreference(true);
       const next = await saveNotificationPreferences(preferences, {
         enabled: true,
         explanationSeen: true,
@@ -150,24 +133,22 @@ export default function NotificationSettings() {
     setBusy(true);
     setMessage('');
     try {
-      await manager.authorized(async (access) => {
-        const url = `${manager.origin}/v1/notifications/devices/${encodeURIComponent(preferences.installationId)}`;
-        const response = await fetch(url, {
-          method: 'DELETE',
-          redirect: 'error',
-          credentials: 'omit',
-          headers: { Authorization: `Bearer ${access}` },
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!response.ok && response.status !== 404) throw new Error();
-      });
-      await setServerPreference(false);
+      await api.notificationPreference(false);
+      await manager
+        .authorized((access) =>
+          unregisterPushDevice(
+            manager.origin,
+            preferences.installationId,
+            access,
+          ),
+        )
+        .catch(() => undefined);
       const next = await saveNotificationPreferences(preferences, {
         enabled: false,
       });
       setPreferences(next);
       setNotificationPresentation(false);
-      setMessage('Push notifications are off for this device.');
+      setMessage('Push notifications are off for this account.');
     } catch {
       setMessage('Could not update the server preference. Try again.');
     } finally {
@@ -178,7 +159,20 @@ export default function NotificationSettings() {
   if (!preferences)
     return (
       <AppScreen>
-        <LoadingState label="Reading notification settings…" />
+        <AppHeader title="Notifications" leading={<BackButton />} />
+        {message ? (
+          <ErrorState
+            detail={message}
+            onRetry={() => {
+              setMessage('');
+              void refresh().catch(() =>
+                setMessage('Could not read notification settings.'),
+              );
+            }}
+          />
+        ) : (
+          <LoadingState label="Reading notification settings…" />
+        )}
       </AppScreen>
     );
   const nativeGranted = granted && Constants.isDevice;
@@ -188,7 +182,7 @@ export default function NotificationSettings() {
       ? 'Push delivery requires a physical iOS or Android device.'
       : granted
         ? preferences.enabled
-          ? 'Allowed and enabled on this device.'
+          ? 'Allowed by the system and enabled for this account.'
           : 'Allowed by the system; ChatApp delivery is off.'
         : canAskAgain
           ? 'Permission has not been granted.'
@@ -196,16 +190,7 @@ export default function NotificationSettings() {
 
   return (
     <AppScreen scroll>
-      <AppHeader
-        title="Notifications"
-        leading={
-          <IconButton
-            label="Back"
-            icon="ArrowLeft"
-            onPress={() => router.back()}
-          />
-        }
-      />
+      <AppHeader title="Notifications" leading={<BackButton />} />
       <Divider />
       <View style={{ padding: space.gutter, gap: space.md }}>
         <Surface>
@@ -259,17 +244,22 @@ export default function NotificationSettings() {
               loading={busy}
               onPress={() => void enable()}
             />
-          ) : (
-            <AppButton
-              label="Open system settings"
-              kind="secondary"
-              onPress={() => void Linking.openSettings()}
-            />
-          )
+          ) : null
         ) : (
           <AppText variant="secondary" tone="warning">
             Sign in to register this device for notifications.
           </AppText>
+        )}
+        {!granted && !canAskAgain && (
+          <AppButton
+            label="Open system settings"
+            kind="secondary"
+            onPress={() => {
+              void Linking.openSettings().catch(() =>
+                setMessage('Could not open system settings.'),
+              );
+            }}
+          />
         )}
       </View>
     </AppScreen>
