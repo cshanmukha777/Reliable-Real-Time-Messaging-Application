@@ -47,3 +47,7 @@ Treat mobile background suspension, push notifications, general-purpose browser 
 ## Stage 7 release evidence
 
 Run the real MongoDB/Socket.IO integration suite and account SQLite tests. Collect the two-device native gate separately, including inactive/foreground visibility for read acknowledgments. Bundle exports and a harness screenshot establish build and protocol evidence. Physical or simulator interactions remain a separate gate.
+
+## Stage 8 native and push gates
+
+Require authenticated token registration/removal, default-off preference, membership/history-boundary/mute checks, sender exclusion, active-thread suppression, generic content-free payload, durable dispatch/delivery rows, provider ticket/receipt handling and invalid-token cleanup. Verify denied permission never blocks messaging, token refresh/logout/account/backend changes, signed-out/expired notification taps, revoked conversation fallback, foreground/background/terminated delivery, picker cancellation and durable Stage 6 file staging. Expo bundle exports are not native device proof. Record real device/OS/build, backend commit, provider receipt, account setup and screenshot. Verify backup/restore and performance with disposable staging only. Stage 8 release stays blocked until both platform permission/navigation/device scenarios are exercised or explicitly accepted as pending by the evaluator.

@@ -69,3 +69,14 @@ See the [Stage 5 test evidence](TEST_EVIDENCE.md).
 | Native app experience | Native iOS and Android smoke gate pending |
 
 See [Stage 7 verification](TEST_EVIDENCE.md#stage-7-verification).
+
+## Stage 8 update
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Durable push dispatch from account events | Partially implemented | Transactional job and per-device persistence, policy/opaque payload unit tests; real replica-set and provider integration pending |
+| Permission rationale and opt-in settings | Partially implemented | Native settings route and strict local preferences; real iOS/Android grant/deny/revoke flows pending |
+| Device token registration/cleanup | Partially implemented | Authenticated API, account/install uniqueness, sign-out cleanup, token refresh; live provider and device switch verification pending |
+| Notification tap navigation | Partially implemented | Opaque target validation and authenticated detail fetch/fallback; foreground/background/terminated native tests pending, exact-message scroll not implemented |
+| Attachment permission/preview | Partially implemented | Rationale and native picker flow reuse existing Stage 5/6 durable staging; no native picker screenshots or device result yet |
+| Backup, staging and performance | Missing for this stage | No staging credentials or device runtime; exact steps and pending matrices documented |

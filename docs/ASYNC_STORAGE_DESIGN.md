@@ -1,0 +1,5 @@
+# AsyncStorage design
+
+AsyncStorage is used only for a small versioned record under `chatapp.native-notifications.v1`: a random installation UUID, a local cache of the server-side notification opt-in boolean, and whether the explanation was shown. The authenticated per-account MongoDB preference is authoritative and is checked when the session resumes, preventing consent from silently crossing accounts. AsyncStorage stores no access/refresh tokens, push tokens, message content, attachment paths or account data. Credentials remain in platform secure storage; messages, drafts and staged-file references remain in account-scoped SQLite.
+
+The codec uses a strict Zod schema. Missing, malformed or unexpected JSON resets to a conservative disabled state and persists a new installation ID. Preference writes validate the complete record before encoding. Read/write failures are surfaced by settings and do not block messaging. Restart persistence is covered by the codec round-trip unit test; an actual process restart on native devices remains pending.

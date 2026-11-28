@@ -16,3 +16,13 @@ Codex helped implement and test the Stage 7 event log, gateway, replay, receipts
 - What Stage 7 design trade-off did I understand or change?
 - Which real device or automated scenario did I personally verify?
 - What remains to be measured, and how would I test it in Stage 8?
+
+## Stage 8
+
+Codex assisted with code and test changes for the push dispatch path, notification permission/settings, token lifecycle, notification routing, photo-picker rationale, and Stage 8 engineering documentation. The author must independently review the implementation and fill in this reflection; no personal learning or device actions are asserted here.
+
+- What did I ask AI to help implement or review in Stage 8?
+- Which AI-proposed changes did I modify or reject, and why?
+- What did I learn about push delivery guarantees, account-scoped tokens, or native permissions?
+- Which iOS/Android/device/provider tests did I personally run, with device/build/commit details?
+- Which automated result did I reproduce independently?

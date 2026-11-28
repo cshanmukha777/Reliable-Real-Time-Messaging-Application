@@ -2,6 +2,10 @@
 
 Status: accepted design for implementation. See the [architecture decision](ADR/0001-system-architecture.md), [baseline audit](PROJECT_AUDIT.md) and [stage gates](QUALITY_GATES.md).
 
+## Stage 8 native notification extension
+
+Push extends the existing durable account-event model, not a second message/event system. Message commit plus recipient event plus unique `PushDispatch` are transactional in MongoDB. A separate server worker revalidates membership/visibility, deleted-message state, notification preferences, mute state and active realtime room before sending a minimal Expo payload. The mobile app uses the existing `SessionManager` and configured API origin for device registration and tap-time conversation authorization. SQLite remains authoritative for messages/drafts/outbox/files; AsyncStorage holds only a versioned non-sensitive notification preference/install identifier. See [push architecture](PUSH_NOTIFICATION_ARCHITECTURE.md).
+
 ## Components and data ownership
 
 ```mermaid
