@@ -29,3 +29,16 @@ Record device, OS version, build type, commit, test accounts by role and observe
 6. Pick/cancel a photo and document, send a real staged attachment, force-close/relaunch during a controlled upload and verify recovery from the existing SQLite outbox.
 
 Record all device and provider evidence using [the Stage 8 matrix](NATIVE_DEVICE_TEST_MATRIX.md). These steps are not claimed completed from bundle exports.
+
+## Stage 9 evaluation sequence
+
+**Setup.** Start the local replica set, private object store and API using [local development](LOCAL_DEVELOPMENT.md). Install a native development build and configure its reachable API origin. Use two test accounts and a second native build for live sending. The workflow through step 5 needs no push credentials.
+
+1. **Native UI and navigation.** Open Inbox, start a direct chat, create a group and open Conversation details. Use the native back control and hardware/gesture back. Type a long draft, minimize the app, reopen it and show the same thread and composer.
+2. **Data and persistence.** Change appearance, save a draft, then force-close after the saving indicator clears. Reopen and show both. Scroll to **Older messages** in a prepared chat with more than 50 messages and demonstrate pagination.
+3. **Message lifecycle.** Disconnect the sender, queue a text and a photo, then reconnect. Show queue and confirmation states and a single copy on the receiver. With two live accounts, show typing and presence, delivered/read, and sender deletion. Mention that socket hints lead to durable replay and REST reconciliation after gaps.
+4. **Permissions and media.** Open the photo rationale, cancel once, then choose a photo and show its preview before sending. Repeat with a PDF or text file. On the other account, open or share the attachment.
+5. **Failure and notifications settings.** Show global opt-in status and mute/unmute the chat under Conversation details. Demonstrate outbox recovery and explain active-thread suppression. The provider integration test verifies generic payload and dispatch eligibility with a controlled response.
+6. **Actual alert and deep link if staging is configured.** With a physical registered device, background the app, send a message from the other account, then tap the generic alert. Verify the correct authorized thread, active-thread suppression and OS denial/re-enablement. Use [staging setup](STAGING_DEPLOYMENT.md) and the [device matrix](TEST_PLAN.md#stage-9-native-device-matrix).
+
+Record the demo on the running app with the evaluator’s device and build visible. If push credentials or hardware are unavailable, mark the real alert and tap demonstration as pending.

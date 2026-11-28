@@ -206,6 +206,7 @@ model PushDevice {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
   userId         String   @db.ObjectId
   installationId String
+  sessionId      String?  @db.ObjectId
   token          String   @unique
   platform       String
   enabled        Boolean  @default(true)
@@ -256,6 +257,7 @@ model PushDelivery {
   deviceId       String   @db.ObjectId
   state          String
   providerTicket String?
+  tokenFingerprint String?
   updatedAt      DateTime @updatedAt
   @@unique([dispatchId, deviceId])
   @@index([state, updatedAt])

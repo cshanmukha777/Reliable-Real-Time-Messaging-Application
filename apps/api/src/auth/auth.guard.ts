@@ -11,7 +11,7 @@ import { presentAccount } from './auth.repository';
 import { SessionService } from './session.service';
 import { TokenService } from './token.service';
 
-type AuthenticatedRequest = Request & { account?: Account };
+type AuthenticatedRequest = Request & { account?: Account; sessionId?: string };
 
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
@@ -30,6 +30,7 @@ export class AccessTokenGuard implements CanActivate {
     request.account = presentAccount(
       await this.sessions.current(claims.sub, claims.sid),
     );
+    request.sessionId = claims.sid;
     return true;
   }
 }
@@ -41,5 +42,15 @@ export const CurrentAccount = createParamDecorator(
       .getRequest<AuthenticatedRequest>().account;
     if (!account) throw new UnauthorizedException();
     return account;
+  },
+);
+
+export const CurrentSessionId = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): string => {
+    const id = context
+      .switchToHttp()
+      .getRequest<AuthenticatedRequest>().sessionId;
+    if (!id) throw new UnauthorizedException();
+    return id;
   },
 );

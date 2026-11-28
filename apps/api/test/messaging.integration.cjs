@@ -262,12 +262,15 @@ test(
           }),
           1,
         );
-        await request(
-          `conversations/${chat.id}/notification-preference`,
-          ben,
-          'PUT',
-          { muted: true },
-        );
+        const mute = `conversations/${chat.id}/notification-preference`;
+        assert.deepEqual(await request(mute, ben), { muted: false });
+        assert.deepEqual(await request(mute, ben, 'PUT', { muted: true }), {
+          muted: true,
+        });
+        assert.deepEqual(await request(mute, ben), { muted: true });
+        assert.deepEqual(await request(mute, ada), { muted: false });
+        await request(mute, chi, 'GET', undefined, 403);
+        await request(mute, chi, 'PUT', { muted: true }, 403);
         const mutedMessage = await send(chat.id, ada, 'muted message');
         const mutedEvent = await db.realtimeEvent.findFirstOrThrow({
           where: {
@@ -794,5 +797,61 @@ test(
         .attachmentIds.length,
       0,
     );
+
+    await t.test('a revoked push session is not dispatched to', async () => {
+      const [sender, receiver] = await Promise.all([
+        register('RevokedPushSender'),
+        register('RevokedPushSession'),
+      ]);
+      const chat = await request('conversations/direct', sender, 'POST', {
+        userId: user(receiver),
+      });
+      await request('notifications/devices', receiver, 'PUT', {
+        installationId: randomUUID(),
+        token: 'ExponentPushToken[revoked_session_token]',
+        platform: 'ios',
+      });
+      const device = await db.pushDevice.findFirstOrThrow({
+        where: { userId: user(receiver) },
+      });
+      assert.ok(device.sessionId);
+      await request('notifications/preferences', receiver, 'PUT', {
+        enabled: true,
+      });
+      await request(
+        'auth/logout',
+        null,
+        'POST',
+        { refreshToken: receiver.refreshToken },
+        204,
+      );
+      const message = await send(
+        chat.id,
+        sender,
+        'queued after device revocation',
+      );
+      const originalFetch = global.fetch;
+      let calls = 0;
+      global.fetch = async () => {
+        calls++;
+        throw new Error('The revoked session must not contact the provider.');
+      };
+      try {
+        await app.get(Notifications).dispatch();
+      } finally {
+        global.fetch = originalFetch;
+      }
+      assert.equal(calls, 0);
+      assert.equal(
+        await db.pushDispatch.count({
+          where: {
+            messageId: message.id,
+            recipientId: user(receiver),
+            state: 'DONE',
+          },
+        }),
+        1,
+      );
+    });
   },
 );

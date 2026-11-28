@@ -22,3 +22,27 @@ Use `npm test` for SQLite v3, cursor rollback, draft process kill, replay overla
 ## Stage 8 checks
 
 `npm test` adds push eligibility/opaque-payload policy tests, strict Expo token and route schemas, and notification preference JSON codec tests. `npm run build:api`, `npm run typecheck`, `npm run doctor -w @chatapp/mobile`, `npm run router:check -w @chatapp/mobile`, Expo catalog validation, and `npm run export:android`/`export:ios` verify code/catalog/bundling only. `npm run test:db` remains required for Prisma schema and transactional dispatch/device endpoint behavior against the real replica set. Physical-device permission grant/denial, APNs/FCM delivery, notification tap states, attachment pickers, force-close staging, VoiceOver/TalkBack, performance, staging, and restore are a separate pending matrix in [native device tests](NATIVE_DEVICE_TEST_MATRIX.md).
+
+## Stage 9 native device matrix
+
+Use the [development build setup](LOCAL_DEVELOPMENT.md#mobile-development). Start from a clean install, use two isolated accounts, and record the device model, OS version, build and commit, date, observations, result, and screenshot or video timestamp for each row. Save genuine captures under `docs/screenshots/` and redact private content. All rows below are **Not Verified** in Stage 9 for iOS and Android. Linux had no iOS Simulator, Android SDK/emulator, KVM, or connected physical devices.
+
+| Scenario                             | Acceptance check on iOS and Android                                                                                                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First launch                         | Open the sign-in screen on a new install. Check safe areas and screen reader focus.                                                                                                    |
+| Register, sign in, refresh, sign out | Sign in and let access refresh. Return to the auth stack on sign-out and check protected back/deep links.                                                                              |
+| Direct and group flows               | Open each from Inbox, inspect members, then return with app and hardware/gesture back.                                                                                                 |
+| Keyboard and composer                | Enter long, multiline and unbroken text at normal and large font sizes. Check composer visibility and 48-unit controls.                                                                |
+| Photo and document selection         | Cancel once, then select JPEG and PDF. See preview before send, upload progress, and receiver open/share.                                                                              |
+| Permission denial and recovery       | Deny notification permission, open OS settings and re-enable. Try the scoped media picker with restricted access and confirm text messaging remains available.                         |
+| Offline send and retry               | Disconnect, send text and an attachment, reconnect, and observe a single confirmed message per operation.                                                                              |
+| Force-close with pending messages    | Wait for “Saving draft…” to clear before force-close; restart offline and check the draft and outbox, then reconnect.                                                                  |
+| Background/foreground                | Minimize with a draft and return. Check retained route, keyboard, and connection recovery.                                                                                             |
+| Socket disconnect and replay         | While recipient is offline, send several messages and delete one. Reconnect and observe canonical results and no duplicates.                                                           |
+| Delivery and read receipts           | Receive in Inbox, open chat, and scroll into view. Check delivered/read and group recipient counts.                                                                                    |
+| Notification tap, foreground         | On configured physical hardware, send from a second account with a different thread open. Tap and verify membership-gated routing. Repeat in the active thread to confirm suppression. |
+| Notification tap, background         | Background the recipient app, send and tap a generic banner, and verify the expected thread.                                                                                           |
+| Notification tap, terminated         | Terminate the recipient, send and tap. Verify session restoration and the expected thread once auth resolves.                                                                          |
+| Account switch and revocation        | Open an old tap after changing accounts/backend or being removed. Check unavailable feedback, no protected content, and no notifications to a revoked registration.                    |
+
+For provider work, follow [staging setup](STAGING_DEPLOYMENT.md). Capture an actual Expo ticket/receipt and an observed alert independently. Record delivery and foreground/background/terminated tap outcomes separately.

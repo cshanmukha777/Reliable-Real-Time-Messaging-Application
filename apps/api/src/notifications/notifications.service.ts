@@ -5,7 +5,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   ConversationNotificationPreference,
   NotificationDevice,
@@ -55,7 +55,11 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
     this.timer.unref();
   }
 
-  async registerDevice(userId: string, input: NotificationDevice) {
+  async registerDevice(
+    userId: string,
+    sessionId: string,
+    input: NotificationDevice,
+  ) {
     const row = await this.db.$transaction(async (tx) => {
       // A native token belongs to one installation at a time. Remove stale
       // account/install associations before claiming it for the active user.
@@ -75,19 +79,31 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
         create: {
           userId,
           installationId: input.installationId,
+          sessionId,
           token: input.token,
           platform: input.platform,
           enabled: true,
         },
-        update: { token: input.token, platform: input.platform, enabled: true },
+        update: {
+          sessionId,
+          token: input.token,
+          platform: input.platform,
+          enabled: true,
+        },
         select: { installationId: true, enabled: true, updatedAt: true },
       });
     });
     return row;
   }
 
-  async removeDevice(userId: string, installationId: string) {
-    await this.db.pushDevice.deleteMany({ where: { userId, installationId } });
+  async removeDevice(
+    userId: string,
+    sessionId: string,
+    installationId: string,
+  ) {
+    await this.db.pushDevice.deleteMany({
+      where: { userId, sessionId, installationId },
+    });
   }
 
   async preferences(userId: string) {
@@ -108,21 +124,42 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  async conversationPreference(userId: string, conversationId: string) {
+    await this.requireMembership(userId, conversationId);
+    return (
+      (await this.db.conversationNotificationPreference.findUnique({
+        where: { userId_conversationId: { userId, conversationId } },
+        select: { muted: true },
+      })) ?? { muted: false }
+    );
+  }
+
   async updateConversationPreference(
     userId: string,
     conversationId: string,
     input: ConversationNotificationPreference,
   ) {
-    const membership = await this.db.membership.findFirst({
-      where: { userId, conversationId, active: true },
-      select: { id: true },
-    });
-    if (!membership) throw new ForbiddenException();
+    await this.requireMembership(userId, conversationId);
     return this.db.conversationNotificationPreference.upsert({
       where: { userId_conversationId: { userId, conversationId } },
       create: { userId, conversationId, muted: input.muted },
       update: { muted: input.muted },
       select: { muted: true },
+    });
+  }
+
+  private async requireMembership(userId: string, conversationId: string) {
+    const membership = await this.db.membership.findFirst({
+      where: { userId, conversationId, active: true },
+      select: { id: true },
+    });
+    if (!membership) throw new ForbiddenException();
+  }
+
+  private async disableDevice(id: string, token: string) {
+    await this.db.pushDevice.updateMany({
+      where: { id, token },
+      data: { enabled: false },
     });
   }
 
@@ -162,7 +199,12 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
       },
       orderBy: { updatedAt: 'asc' },
       take: 100,
-      select: { id: true, deviceId: true, providerTicket: true },
+      select: {
+        id: true,
+        deviceId: true,
+        providerTicket: true,
+        tokenFingerprint: true,
+      },
     });
     if (!pending.length) return;
     const ids = pending.flatMap(({ providerTicket }) =>
@@ -192,10 +234,16 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
         receipt.status === 'error' &&
         receipt.details?.error === 'DeviceNotRegistered'
       ) {
-        await this.db.pushDevice.updateMany({
+        const current = await this.db.pushDevice.findUnique({
           where: { id: item.deviceId },
-          data: { enabled: false },
+          select: { token: true },
         });
+        if (
+          current &&
+          tokenFingerprint(current.token) === item.tokenFingerprint
+        ) {
+          await this.disableDevice(item.deviceId, current.token);
+        }
         await this.db.pushDelivery.update({
           where: { id: item.id },
           data: { state: 'INVALID' },
@@ -203,7 +251,7 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
       } else {
         await this.db.pushDelivery.update({
           where: { id: item.id },
-          data: { state: 'RECEIPTED' },
+          data: { state: receipt.status === 'ok' ? 'RECEIPTED' : 'FAILED' },
         });
       }
     }
@@ -275,8 +323,20 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
         await this.finish(job.id, job.lease);
         return;
       }
+      const sessions = await this.db.session.findMany({
+        where: {
+          userId: job.recipientId,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      });
       const devices = await this.db.pushDevice.findMany({
-        where: { userId: job.recipientId, enabled: true },
+        where: {
+          userId: job.recipientId,
+          enabled: true,
+          sessionId: { in: sessions.map(({ id }) => id) },
+        },
         select: { id: true, token: true },
       });
       if (!devices.length) {
@@ -291,7 +351,12 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
           },
           select: { state: true },
         });
-        if (previous?.state === 'ACCEPTED' || previous?.state === 'INVALID')
+        if (
+          previous &&
+          ['ACCEPTED', 'INVALID', 'RECEIPTED', 'FAILED'].includes(
+            previous.state,
+          )
+        )
           continue;
         const started = await this.db.pushDelivery.upsert({
           where: {
@@ -301,8 +366,12 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
             dispatchId: job.id,
             deviceId: device.id,
             state: 'SUBMITTING',
+            tokenFingerprint: tokenFingerprint(device.token),
           },
-          update: { state: 'SUBMITTING' },
+          update: {
+            state: 'SUBMITTING',
+            tokenFingerprint: tokenFingerprint(device.token),
+          },
           select: { id: true },
         });
         const payload = buildOpaquePush({
@@ -327,10 +396,7 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
         const ticket = Array.isArray(body.data) ? body.data[0] : body.data;
         if (!ticket || ticket.status !== 'ok') {
           if (ticket?.details?.error === 'DeviceNotRegistered') {
-            await this.db.pushDevice.update({
-              where: { id: device.id },
-              data: { enabled: false },
-            });
+            await this.disableDevice(device.id, device.token);
             await this.db.pushDelivery.update({
               where: { id: started.id },
               data: { state: 'INVALID' },
@@ -387,4 +453,8 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
     await this.flight;
   }
+}
+
+function tokenFingerprint(token: string) {
+  return createHash('sha256').update(token).digest('hex');
 }

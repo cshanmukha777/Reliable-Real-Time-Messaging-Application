@@ -78,7 +78,7 @@ function AccountData({
 
   useEffect(() => {
     let current = true;
-    let foreground = AppState.currentState !== 'background';
+    let foreground = AppState.currentState === 'active';
     let unsubscribe: (() => void) | undefined;
     let owned: Omit<Services, 'storageError'> | undefined;
     async function start() {

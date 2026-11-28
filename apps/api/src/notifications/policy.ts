@@ -55,6 +55,7 @@ export function buildOpaquePush(event: {
       ...(event.messageId && { messageId: event.messageId }),
     },
     sound: 'default',
+    channelId: 'messages',
     collapseId: event.eventId,
     tag: event.eventId,
     priority: 'high',

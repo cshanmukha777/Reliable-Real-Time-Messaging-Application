@@ -21,6 +21,7 @@ export type ConversationNotificationPreference = z.infer<
 >;
 
 export const pushTargetSchema = z.strictObject({
+  v: z.literal(1),
   eventId: z.string().regex(/^[a-f0-9]{24}$/i),
   conversationId: z.string().regex(/^[a-f0-9]{24}$/i),
   messageId: z

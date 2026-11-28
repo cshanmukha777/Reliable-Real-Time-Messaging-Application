@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
+  AppState,
+  FlatList,
   Easing,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   View,
+  type FlatListProps,
 } from 'react-native';
 import { useReducedMotion, useTheme } from '../design/theme';
 import { measure, motion, radius, space } from '../design/tokens';
@@ -18,7 +20,6 @@ import {
   Divider,
   IconButton,
 } from '../components/primitives';
-import { visibleRows } from '../realtime/visibility';
 import { OfflineBanner } from '../components/feedback';
 import { Avatar, AvatarGroup, type Person } from './avatar';
 import { AttachmentPreview, type Attachment } from './attachments';
@@ -244,37 +245,29 @@ export function ThreadScreen({
   onVisible?: (ids: string[]) => void;
   inset?: boolean;
 }) {
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const bounds = useRef(new Map<string, { y: number; height: number }>());
-  const viewport = useRef({ offset: 0, height: 0 });
-  const incoming = useRef<string[]>([]);
-  incoming.current = entries.flatMap((entry) =>
-    !('divider' in entry) && entry.direction === 'incoming' ? [entry.id] : [],
-  );
-  const report = useCallback(() => {
-    if (!onVisible) return;
-    const { offset, height } = viewport.current;
-    const visible = visibleRows(
-      bounds.current,
-      offset,
-      height,
-      incoming.current,
+  const list = useRef<FlatList<ThreadEntry>>(null);
+  const history = useMemo(() => [...entries].reverse(), [entries]);
+  const report = useRef(onVisible);
+  report.current = onVisible;
+  const visible = useRef<string[]>([]);
+  const viewability = useRef({ viewAreaCoveragePercentThreshold: 10 }).current;
+  const onViewableItemsChanged = useRef<
+    NonNullable<FlatListProps<ThreadEntry>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    visible.current = viewableItems.flatMap(
+      ({ item }: { item: ThreadEntry }) =>
+        !('divider' in item) && item.direction === 'incoming' ? [item.id] : [],
     );
-    if (visible.length) onVisible(visible);
-  }, [onVisible]);
-  const newest = entries.at(-1);
-  const last = newest?.id;
-  const nearEnd = useRef(true);
-  const scrollPending = useRef(true);
+    if (visible.current.length) report.current?.(visible.current);
+  }).current;
   useEffect(() => {
-    const keys = new Set(incoming.current);
-    for (const key of bounds.current.keys())
-      if (!keys.has(key)) bounds.current.delete(key);
-    report();
-  }, [entries, report]);
-  useEffect(() => {
-    if (last && nearEnd.current) scrollPending.current = true;
-  }, [last]);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && visible.current.length)
+        report.current?.(visible.current);
+    });
+    return () => subscription.remove();
+  }, []);
+
   return (
     <AppScreen inset={inset}>
       <KeyboardAvoidingView
@@ -327,49 +320,40 @@ export function ThreadScreen({
             <OfflineBanner />
           </View>
         )}
-        <ScrollView
-          ref={scroll}
+        <FlatList
+          ref={list}
+          inverted
+          data={history}
+          keyExtractor={(entry) => entry.id}
           style={styles.thread}
           contentContainerStyle={styles.history}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          scrollEventThrottle={100}
-          onLayout={({ nativeEvent }) => {
-            viewport.current.height = nativeEvent.layout.height;
-            report();
+          keyboardDismissMode={
+            Platform.OS === 'ios' ? 'interactive' : 'on-drag'
+          }
+          viewabilityConfig={viewability}
+          onViewableItemsChanged={onViewableItemsChanged}
+          maintainVisibleContentPosition={{
+            minIndexForVisible: 0,
+            autoscrollToTopThreshold: 100,
           }}
-          onScroll={({ nativeEvent }) => {
-            viewport.current = {
-              offset: nativeEvent.contentOffset.y,
-              height: nativeEvent.layoutMeasurement.height,
-            };
-            nearEnd.current =
-              nativeEvent.contentSize.height -
-                nativeEvent.contentOffset.y -
-                nativeEvent.layoutMeasurement.height <
-              100;
-            report();
-          }}
-          onContentSizeChange={() => {
-            if (scrollPending.current) {
-              scrollPending.current = false;
-              scroll.current?.scrollToEnd({ animated: false });
-            }
-          }}
-          maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-        >
-          {beforeHistory}
-          {entries.map((entry, index) => {
+          ListHeaderComponent={
+            <>
+              {afterHistory}
+              {typing && !offline && <TypingIndicator name={typing} />}
+            </>
+          }
+          ListFooterComponent={<>{beforeHistory}</>}
+          renderItem={({ item: entry, index }) => {
             if ('divider' in entry)
               return (
                 <DateSeparator
-                  key={entry.id}
                   label={entry.label}
                   unread={entry.divider === 'unread'}
                 />
               );
-            const previous = entries[index - 1];
-            const next = entries[index + 1];
+            const previous = history[index + 1];
+            const next = history[index - 1];
             const grouped =
               previous !== undefined &&
               !('divider' in previous) &&
@@ -382,34 +366,23 @@ export function ThreadScreen({
               next.direction !== entry.direction ||
               next.author !== entry.author;
             return (
-              <View
-                key={entry.id}
-                onLayout={({ nativeEvent }) => {
-                  if (!onVisible) return;
-                  bounds.current.set(entry.id, nativeEvent.layout);
-                  report();
-                }}
-              >
-                <MessageBubble
-                  message={entry}
-                  grouped={grouped}
-                  showMeta={showMeta}
-                  {...(onRetry && { onRetry })}
-                  {...(onDelete && { onDelete })}
-                  {...(onOpenAttachment && { onOpenAttachment })}
-                />
-              </View>
+              <MessageBubble
+                message={entry}
+                grouped={grouped}
+                showMeta={showMeta}
+                {...(onRetry && { onRetry })}
+                {...(onDelete && { onDelete })}
+                {...(onOpenAttachment && { onOpenAttachment })}
+              />
             );
-          })}
-          {afterHistory}
-          {typing && !offline && <TypingIndicator name={typing} />}
-        </ScrollView>
+          }}
+        />
         <MessageComposer
           {...composer}
           onSend={() => {
             composer.onSend();
             requestAnimationFrame(() =>
-              scroll.current?.scrollToEnd({ animated: false }),
+              list.current?.scrollToOffset({ offset: 0, animated: false }),
             );
           }}
         />

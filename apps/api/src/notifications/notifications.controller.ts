@@ -18,7 +18,11 @@ import {
   type Account,
 } from '@chatapp/contracts';
 import type { ZodType } from 'zod';
-import { AccessTokenGuard, CurrentAccount } from '../auth/auth.guard';
+import {
+  AccessTokenGuard,
+  CurrentAccount,
+  CurrentSessionId,
+} from '../auth/auth.guard';
 import { AuthThrottle } from '../auth/throttle.guard';
 import { Notifications } from './notifications.service';
 
@@ -34,9 +38,14 @@ export class NotificationController {
   constructor(private readonly notifications: Notifications) {}
 
   @Put('devices')
-  register(@CurrentAccount() account: Account, @Body() body: unknown) {
+  register(
+    @CurrentAccount() account: Account,
+    @CurrentSessionId() sessionId: string,
+    @Body() body: unknown,
+  ) {
     return this.notifications.registerDevice(
       account.id,
+      sessionId,
       parse(notificationDeviceSchema, body),
     );
   }
@@ -45,10 +54,15 @@ export class NotificationController {
   @HttpCode(204)
   async remove(
     @CurrentAccount() account: Account,
+    @CurrentSessionId() sessionId: string,
     @Param('installationId') installationId: string,
   ) {
     parse(notificationDeviceSchema.shape.installationId, installationId);
-    await this.notifications.removeDevice(account.id, installationId);
+    await this.notifications.removeDevice(
+      account.id,
+      sessionId,
+      installationId,
+    );
   }
 
   @Get('preferences')
@@ -72,6 +86,17 @@ export class NotificationController {
 @UseGuards(AccessTokenGuard, AuthThrottle)
 export class ConversationNotificationController {
   constructor(private readonly notifications: Notifications) {}
+
+  @Get()
+  read(
+    @CurrentAccount() account: Account,
+    @Param('conversation') conversation: string,
+  ) {
+    return this.notifications.conversationPreference(
+      account.id,
+      parse(mongoIdSchema, conversation),
+    );
+  }
 
   @Put()
   update(

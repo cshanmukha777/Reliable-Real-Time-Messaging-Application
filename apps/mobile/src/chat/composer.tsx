@@ -100,7 +100,7 @@ export function MessageComposer({
           label={offline ? 'Queue message' : 'Send message'}
           filled
           onPress={onSend}
-          disabled={disabled || !occupied}
+          disabled={disabled || sending || !occupied}
           loading={sending}
         />
       </View>
