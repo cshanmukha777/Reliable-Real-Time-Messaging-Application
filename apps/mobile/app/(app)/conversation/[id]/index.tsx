@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { mongoIdSchema } from '@chatapp/contracts';
-import { ErrorState } from '../../../../src/components/feedback';
+import { EmptyState } from '../../../../src/components/feedback';
 import { MessagingScreen } from '../../../../src/messaging/screen';
 import { ConnectedThread } from '../../../../src/messaging/thread-screen';
 
@@ -11,7 +11,10 @@ export default function ThreadRoute() {
     <ConnectedThread key={result.data} id={result.data} />
   ) : (
     <MessagingScreen title="Conversation">
-      <ErrorState detail="This conversation link is invalid." />
+      <EmptyState
+        title="Invalid conversation link"
+        detail="Go back to your conversations."
+      />
     </MessagingScreen>
   );
 }
