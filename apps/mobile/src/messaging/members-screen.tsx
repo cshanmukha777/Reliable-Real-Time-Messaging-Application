@@ -1,6 +1,6 @@
 import { useCallback, useState, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, Switch, View } from 'react-native';
 import type { Conversation, Member, Person } from '@chatapp/contracts';
 import { AppButton, AppText, Divider } from '../components/primitives';
 import { LoadingState } from '../components/feedback';
@@ -87,6 +87,7 @@ export function MembersScreen({ id }: { id: string }) {
           onPress={() => void load()}
         />
       )}
+      {row && <ConversationMute id={id} />}
       {row?.members.map((member) => (
         <View key={member.id} style={styles.member}>
           <View style={styles.line}>
@@ -181,6 +182,81 @@ export function MembersScreen({ id }: { id: string }) {
         </>
       )}
     </MessagingScreen>
+  );
+}
+
+function ConversationMute({ id }: { id: string }) {
+  const { api } = useMessaging();
+  const [muted, setMuted] = useState<boolean | null>(null);
+  const [waiting, setWaiting] = useState(true);
+  const [error, setError] = useState('');
+  const flight = useRef<AbortController | null>(null);
+
+  const read = useCallback(
+    async (signal: AbortSignal, next?: boolean) => {
+      setWaiting(true);
+      setError('');
+      try {
+        const state = await api.conversationMute(id, next, signal);
+        if (!signal.aborted) setMuted(state.muted);
+      } catch (failure) {
+        if (!signal.aborted) {
+          setMuted(null);
+          setError(
+            requestMessage(
+              failure,
+              'Couldn’t update conversation notifications.',
+            ),
+          );
+        }
+      } finally {
+        if (!signal.aborted) setWaiting(false);
+      }
+    },
+    [api, id],
+  );
+
+  const change = useCallback(
+    (next?: boolean) => {
+      flight.current?.abort();
+      const controller = new AbortController();
+      flight.current = controller;
+      void read(controller.signal, next);
+    },
+    [read],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      change();
+      return () => flight.current?.abort();
+    }, [change]),
+  );
+
+  return (
+    <View style={styles.member}>
+      <View style={styles.line}>
+        <AppText style={styles.name}>Mute push notifications</AppText>
+        {muted !== null && (
+          <Switch
+            accessibilityLabel="Mute push notifications for this conversation"
+            value={muted}
+            disabled={waiting}
+            onValueChange={change}
+          />
+        )}
+      </View>
+      {waiting && <LoadingState label="Checking conversation notifications…" />}
+      {!!error && <RequestError message={error} />}
+      {!!error && (
+        <AppButton
+          kind="quiet"
+          label="Retry notification settings"
+          onPress={() => change()}
+        />
+      )}
+      <Divider />
+    </View>
   );
 }
 

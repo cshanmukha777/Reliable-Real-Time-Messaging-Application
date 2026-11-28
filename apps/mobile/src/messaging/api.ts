@@ -8,6 +8,8 @@ import {
   attachmentSchema,
   conversationPageSchema,
   conversationSchema,
+  conversationNotificationPreferenceSchema,
+  notificationPreferenceSchema,
   downloadGrantSchema,
   errorResponseSchema,
   messagePageSchema,
@@ -23,7 +25,7 @@ import {
 } from '@chatapp/contracts';
 import { z, type ZodType } from 'zod';
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 interface Session {
   origin: string;
   authorized<T>(request: (token: string) => Promise<T>): Promise<T>;
@@ -106,6 +108,25 @@ export class MessagingApi {
         signal?.removeEventListener('abort', abort);
       }
     });
+  }
+
+  notificationPreference(enabled?: boolean) {
+    return this.run(
+      enabled === undefined ? 'GET' : 'PUT',
+      'notifications/preferences',
+      notificationPreferenceSchema,
+      enabled === undefined ? undefined : { enabled },
+    );
+  }
+
+  conversationMute(id: string, muted?: boolean, signal?: AbortSignal) {
+    return this.run(
+      muted === undefined ? 'GET' : 'PUT',
+      `${thread(id)}/notification-preference`,
+      conversationNotificationPreferenceSchema,
+      muted === undefined ? undefined : { muted },
+      signal,
+    );
   }
 
   discover(term: string) {

@@ -108,22 +108,36 @@ export class Notifications implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  async conversationPreference(userId: string, conversationId: string) {
+    await this.requireMembership(userId, conversationId);
+    return (
+      (await this.db.conversationNotificationPreference.findUnique({
+        where: { userId_conversationId: { userId, conversationId } },
+        select: { muted: true },
+      })) ?? { muted: false }
+    );
+  }
+
   async updateConversationPreference(
     userId: string,
     conversationId: string,
     input: ConversationNotificationPreference,
   ) {
-    const membership = await this.db.membership.findFirst({
-      where: { userId, conversationId, active: true },
-      select: { id: true },
-    });
-    if (!membership) throw new ForbiddenException();
+    await this.requireMembership(userId, conversationId);
     return this.db.conversationNotificationPreference.upsert({
       where: { userId_conversationId: { userId, conversationId } },
       create: { userId, conversationId, muted: input.muted },
       update: { muted: input.muted },
       select: { muted: true },
     });
+  }
+
+  private async requireMembership(userId: string, conversationId: string) {
+    const membership = await this.db.membership.findFirst({
+      where: { userId, conversationId, active: true },
+      select: { id: true },
+    });
+    if (!membership) throw new ForbiddenException();
   }
 
   private async dispatch() {

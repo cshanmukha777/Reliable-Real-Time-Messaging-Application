@@ -73,6 +73,17 @@ export class NotificationController {
 export class ConversationNotificationController {
   constructor(private readonly notifications: Notifications) {}
 
+  @Get()
+  read(
+    @CurrentAccount() account: Account,
+    @Param('conversation') conversation: string,
+  ) {
+    return this.notifications.conversationPreference(
+      account.id,
+      parse(mongoIdSchema, conversation),
+    );
+  }
+
   @Put()
   update(
     @CurrentAccount() account: Account,
