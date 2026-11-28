@@ -8,9 +8,17 @@ mount="$(mktemp -d)"
 evaluation="$(mktemp -d)"
 pid=''
 cleanup() {
-  if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi
+  local result=$?
+  if [[ -n "$pid" ]]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  fi
   hdiutil detach "$mount" >/dev/null 2>&1 || true
-  rm -rf "$mount" "$evaluation"
+  for attempt in {1..5}; do
+    if rm -rf "$mount" "$evaluation"; then return "$result"; fi
+    sleep 1
+  done
+  return 1
 }
 trap cleanup EXIT
 hdiutil verify "$dmg"
@@ -19,8 +27,10 @@ name='Reliable Real-Time Messaging'
 app="$mount/$name.app"
 plist="$app/Contents/Info.plist"
 identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")"
+version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")"
 executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")"
 test "$identifier" = 'com.cshanmukha777.chatapp.desktop'
+test "$version" = "$(node -p 'require("./package.json").version')"
 test "$(lipo -archs "$app/Contents/MacOS/$executable")" = "$architecture"
 codesign --verify --deep --strict "$app"
 codesign -dv --verbose=4 "$app" >release/signature.txt 2>&1
@@ -54,3 +64,4 @@ test -d "$evaluation/profile"
 (cd release && shasum -a 256 "$(basename "$dmg")") >release/SHA256SUMS.txt
 stat -f '%z bytes' "$dmg" >release/artifact-size.txt
 printf 'Bundle identifier: %s\nExecutable architecture: %s\nInstalled test copy launched for 10 seconds.\n' "$identifier" "$architecture" >release/inspection.txt
+cat release/inspection.txt release/artifact-size.txt release/SHA256SUMS.txt

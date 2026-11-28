@@ -2,6 +2,16 @@
 
 ChatApp is a university capstone for reliable messaging on iOS, Android, and desktop. The workspace contains an Expo Router messaging design and developer preview, persistent native settings, real native authentication and direct and group messaging, a NestJS API, shared TypeScript contracts, and a local MongoDB replica set.
 
+ChatApp addresses messages and attachments that can hang or fail on unreliable networks. The app shows the current send state, persists drafts and queued work, and retries with a stable message identity. Live updates coexist with durable replay after disconnects.
+
+```mermaid
+flowchart LR
+  Mobile["Expo on iOS and Android"] -->|"REST and Socket.IO"| API["NestJS"]
+  Desktop["Expo renderer in Electron"] -->|"REST and Socket.IO"| API
+  API --> DB["MongoDB replica set"]
+  API --> Files["Private object storage"]
+```
+
 ## Quick start
 
 Use Node **24.22.3**, npm **11.19.1**, and Docker with Compose v2. Follow the [device setup](docs/LOCAL_DEVELOPMENT.md#mobile-development) to choose an API address your simulator or phone can reach.
@@ -67,6 +77,6 @@ npm run test:db
 npm run test -w @chatapp/desktop
 ```
 
-Run real-service tests with the [replica-set and private storage setup](docs/LOCAL_DEVELOPMENT.md). See the [desktop architecture diagrams](docs/DESKTOP_ARCHITECTURE.md), [IPC contracts](docs/IPC_CONTRACTS.md), [security review](docs/DESKTOP_SECURITY.md), [test evidence](docs/TEST_EVIDENCE.md#stage-10), [desktop demo](docs/DEMONSTRATION_GUIDE.md#desktop-evaluation), and [final project report](docs/FINAL_PROJECT_REPORT.md). The [release guide](docs/RELEASE_GUIDE.md) covers the architecture-specific DMG, checksum, installation and signing checks. The Linux Electron CI job is configured to capture the sign-in screen and SQLite settings probe. Existing mobile design screenshots are linked above.
+Run real-service tests with the [replica-set and private storage setup](docs/LOCAL_DEVELOPMENT.md). See the [desktop architecture diagrams](docs/DESKTOP_ARCHITECTURE.md), [IPC contracts](docs/IPC_CONTRACTS.md), [security review](docs/DESKTOP_SECURITY.md), [test evidence](docs/TEST_EVIDENCE.md#stage-10), [desktop demo](docs/DEMONSTRATION_GUIDE.md#desktop-evaluation), and [final project report](docs/FINAL_PROJECT_REPORT.md). The [release guide](docs/RELEASE_GUIDE.md) covers the architecture-specific DMG, checksum, installation and signing checks. See the [desktop screenshot and capture notes](docs/screenshots/stage-10). The Linux Electron CI job also captures its SQLite settings probe. Existing mobile design screenshots are linked above.
 
 MIT. See [LICENSE](LICENSE).

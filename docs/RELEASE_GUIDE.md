@@ -11,7 +11,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run package:mac -w @chatapp/desktop -- --a
 (cd apps/desktop && bash scripts/inspect-mac.sh arm64)
 ```
 
-On Intel, use `--x64` for the builder and `x86_64` for inspection. The desktop Actions workflow uses a separate target runner for each architecture. The expected filename format is `ChatApp-0.2.0-mac-<arch>.dmg`. The workflow uploads the DMG, checksum, signature and inspection logs only after the target's checks have passed. It does not publish a release.
+On Intel, use `--x64` for the builder and `x86_64` for inspection. The desktop Actions workflow uses a separate target runner for each architecture. The expected filename format is `ChatApp-0.2.0-mac-<arch>.dmg`. The workflow uploads the DMG, checksum, signature and inspection logs only after the target's checks have passed. It does not publish a release. With no staging origin configured, the evaluation DMG uses a local API at `http://127.0.0.1:3000` and local private storage at `http://127.0.0.1:9000`. Start those services using the [desktop guide](USER_GUIDE.md) before signing in.
 
 Download the artifact matching your Mac from the desktop workflow run. Verify it with `shasum -a 256 -c SHA256SUMS.txt` from the directory containing the DMG and manifest, or use `shasum -a 256 <file.dmg>` and compare the value in the manifest. Mount the DMG and copy **Reliable Real-Time Messaging.app** to Applications. Open the installed app, check sign-in and Settings, then repeat the authenticated demo with the configured backend. The workflow launches a copied app bundle and checks the process. Manual acceptance still covers Launch Services and Gatekeeper, sign-in, files, alerts, restart and quit.
 

@@ -11,7 +11,8 @@
     "start": "electron .",
     "test": "npm run build:main && node --test test/*.test.cjs",
     "package:mac": "electron-builder --mac dmg --publish never",
-    "test:smoke": "node scripts/smoke.cjs"
+    "test:smoke": "node scripts/smoke.cjs",
+    "test:interop": "node scripts/interop.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",

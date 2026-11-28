@@ -33,7 +33,7 @@ async function obtainPort() {
   return port;
 }
 
-async function launch(profile, verify) {
+async function launch(profile, verify, requireSignIn = true) {
   const port = await obtainPort();
   const binary = require('electron');
   const child = spawn(
@@ -100,12 +100,13 @@ async function launch(profile, verify) {
     };
     const hasText = (text) =>
       evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`);
-    const click = async (label) => {
+    const click = async (label, prefix = false) => {
       const value = JSON.stringify(label);
       await waitFor(label, () =>
         evaluate(`(() => {
         const element = [...document.querySelectorAll('button, [role=button]')].find(
-          (item) => item.getAttribute('aria-label') === ${value} || item.innerText.trim() === ${value}
+          (item) => item.getAttribute('aria-label') === ${value} || item.innerText.trim() === ${value} ||
+            (${prefix} && (item.getAttribute('aria-label') ?? '').startsWith(${value}))
         );
         if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
         element.click();
@@ -132,7 +133,12 @@ async function launch(profile, verify) {
     });
     await call('Runtime.enable');
     await call('Log.enable');
-    await waitFor('sign-in screen', () => hasText('Sign in'));
+    if (requireSignIn)
+      await waitFor('sign-in screen', () => hasText('Sign in'));
+    else
+      await waitFor('preload bridge', () =>
+        evaluate('typeof window.chatappDesktop === "object"'),
+      );
     assert.deepEqual(
       await evaluate(`(async () => {
       const bridge = window.chatappDesktop;
@@ -156,7 +162,7 @@ async function launch(profile, verify) {
         invalidRejected: true,
       },
     );
-    await verify({ hasText, click, screenshot, call });
+    await verify({ hasText, click, screenshot, call, evaluate });
   } finally {
     socket?.close();
     child.kill();
@@ -170,19 +176,25 @@ async function main() {
   await mkdir(evidence, { recursive: true });
   const profile = await mkdtemp(join(tmpdir(), 'chatapp-smoke-'));
   try {
-    await launch(profile, async ({ hasText, click, screenshot }) => {
+    await launch(profile, async ({ hasText, click, screenshot, evaluate }) => {
       await screenshot('linux-sign-in.png');
       await click('Connection settings');
       await click('Run SQLite check');
       await waitFor('SQLite write/read confirmation', () =>
         hasText('Verified the record after closing and reopening SQLite.'),
       );
+      await evaluate(
+        `document.querySelector('[aria-label="Run SQLite check"]')?.scrollIntoView({ block: "center" })`,
+      );
       await screenshot('linux-sqlite-write.png');
     });
-    await launch(profile, async ({ hasText, click, screenshot }) => {
+    await launch(profile, async ({ hasText, click, screenshot, evaluate }) => {
       await click('Connection settings');
       await waitFor('SQLite restoration after Electron restart', () =>
         hasText('Found the previously saved probe.'),
+      );
+      await evaluate(
+        `document.querySelector('[aria-label="Run SQLite check"]')?.scrollIntoView({ block: "center" })`,
       );
       await screenshot('linux-sqlite-reopened.png');
     });
@@ -194,7 +206,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+module.exports = { evidence, launch, waitFor };
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
