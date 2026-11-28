@@ -47,7 +47,7 @@ flowchart TD
   Lease -->|REST acknowledgement| Reconcile["Canonical message reconciliation"]
 ```
 
-Expo SQLite compiles to WebAssembly and stores persistent files in Chromium origin-private storage within Electron's user data directory. The secure origin and cross-origin isolation headers allow the worker to load there. The existing account hash, schema migrations, transactions, durable cursor, lease timeout, and idempotency model remain in use. Draft attachments use the same staging contract over a separate account-scoped OPFS directory. Each file is copied, hashed, and later verified before upload. SQLite journal behavior comes from the web VFS and can differ from native SQLite.
+Expo SQLite compiles to WebAssembly and stores persistent files in Chromium origin-private storage within Electron's user data directory. The secure origin and cross-origin isolation headers allow the worker to load there. The desktop filename encodes the same SHA-256 account hash in base64url to fit the web VFS filename limit. The existing schema migrations, transactions, durable cursor, lease timeout, and idempotency model remain in use. Draft attachments use the same staging contract over a separate account-scoped OPFS directory. Each file is copied, hashed, and later verified before upload. SQLite journal behavior comes from the web VFS and can differ from native SQLite.
 
 ```mermaid
 sequenceDiagram

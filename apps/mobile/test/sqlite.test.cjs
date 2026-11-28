@@ -76,3 +76,18 @@ test('failed SQLite migration leaves the version and prior data intact', async (
     await db.close();
   }
 });
+
+test('desktop database filenames retain all account hash bits within the WebAssembly VFS limit', () => {
+  const { accountDatabaseName } = require('../src/auth/account-scope.ts');
+  const digest = 'fb12'.repeat(16);
+  const desktopName = accountDatabaseName(digest, true);
+  assert.equal(
+    desktopName,
+    'account-' + Buffer.from(digest, 'hex').toString('base64url') + '.db',
+  );
+  assert(desktopName.length < 64);
+  assert.equal(
+    accountDatabaseName(digest, false),
+    'chatapp-account-' + digest + '.db',
+  );
+});
