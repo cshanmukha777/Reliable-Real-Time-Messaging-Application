@@ -14,6 +14,11 @@ import { SessionManager } from './session-manager';
 import { accountSchema } from '@chatapp/contracts';
 import { openAccountStorage } from './account-storage';
 import type { AccountScope } from './account-scope';
+import { unregisterPushDevice } from '../notifications/api';
+import {
+  readNotificationPreferences,
+  saveNotificationPreferences,
+} from '../notifications/preferences';
 
 const Context = createContext<SessionManager | null>(null);
 const alphabet =
@@ -63,6 +68,17 @@ export function SessionProvider({
           } finally {
             await db.close();
           }
+        },
+        async (backendOrigin, _userId, accessToken) => {
+          const preferences = await readNotificationPreferences();
+          await saveNotificationPreferences(preferences, {
+            enabled: false,
+          }).catch(() => undefined);
+          await unregisterPushDevice(
+            backendOrigin,
+            preferences.installationId,
+            accessToken,
+          );
         },
       ),
     [origin],

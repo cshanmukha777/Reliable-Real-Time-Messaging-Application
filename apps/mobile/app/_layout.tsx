@@ -9,6 +9,7 @@ import { FoundationProvider, type Foundation } from '../src/foundation';
 import { SessionProvider, useSession } from '../src/auth/session-provider';
 import { sessionRoutes } from '../src/auth/session-manager';
 import { openPreferences } from '../src/preferences';
+import { NotificationRuntime } from '../src/notifications/runtime';
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
@@ -74,6 +75,7 @@ function NativeRoutes() {
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       <Stack.Screen name="settings" />
+      <Stack.Screen name="notifications" />
       <Stack.Protected guard={__DEV__}>
         <Stack.Screen name="design-preview" />
       </Stack.Protected>
@@ -129,7 +131,10 @@ function NativeFoundation() {
     >
       <ThemeProvider appearance={state.configuration.appearance}>
         <SessionProvider origin={state.configuration.apiBaseUrl}>
-          <NativeRoutes />
+          <>
+            <NotificationRuntime />
+            <NativeRoutes />
+          </>
         </SessionProvider>
       </ThemeProvider>
     </FoundationProvider>

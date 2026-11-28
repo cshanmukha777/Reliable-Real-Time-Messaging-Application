@@ -146,6 +146,7 @@ export type SettingsViewProps = {
   probeReady?: boolean;
   onProbe: () => void;
   onBack: () => void;
+  onNotifications?: () => void;
   inset?: boolean;
 };
 
@@ -168,6 +169,7 @@ export function SettingsView({
   probeReady = false,
   onProbe,
   onBack,
+  onNotifications,
   inset = true,
 }: SettingsViewProps) {
   return (
@@ -247,6 +249,17 @@ export function SettingsView({
               kind="quiet"
               onPress={onReset}
               disabled={busy}
+            />
+          </Surface>
+        </View>
+        <View style={styles.group}>
+          <SectionHeader title="Notifications" />
+          <Surface>
+            <SettingsRow
+              label="Notification settings"
+              detail="Choose how ChatApp reaches you"
+              icon="Bell"
+              {...(onNotifications && { onPress: onNotifications })}
             />
           </Surface>
         </View>
