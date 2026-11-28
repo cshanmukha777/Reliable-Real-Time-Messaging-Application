@@ -1,5 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { mongoIdSchema } from '@chatapp/contracts';
+import { ErrorState } from '../../../../src/components/feedback';
+import { MessagingScreen } from '../../../../src/messaging/screen';
 import { ConnectedThread } from '../../../../src/messaging/thread-screen';
 
 export default function ThreadRoute() {
@@ -7,5 +9,9 @@ export default function ThreadRoute() {
   const result = mongoIdSchema.safeParse(id);
   return result.success ? (
     <ConnectedThread key={result.data} id={result.data} />
-  ) : null;
+  ) : (
+    <MessagingScreen title="Conversation">
+      <ErrorState detail="This conversation link is invalid." />
+    </MessagingScreen>
+  );
 }

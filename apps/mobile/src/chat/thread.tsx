@@ -8,7 +8,7 @@ import {
   Platform,
   StyleSheet,
   View,
-  type ViewToken,
+  type FlatListProps,
 } from 'react-native';
 import { useReducedMotion, useTheme } from '../design/theme';
 import { measure, motion, radius, space } from '../design/tokens';
@@ -251,14 +251,15 @@ export function ThreadScreen({
   report.current = onVisible;
   const visible = useRef<string[]>([]);
   const viewability = useRef({ viewAreaCoveragePercentThreshold: 10 }).current;
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken<ThreadEntry>[] }) => {
-      visible.current = viewableItems.flatMap(({ item }) =>
+  const onViewableItemsChanged = useRef<
+    NonNullable<FlatListProps<ThreadEntry>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    visible.current = viewableItems.flatMap(
+      ({ item }: { item: ThreadEntry }) =>
         !('divider' in item) && item.direction === 'incoming' ? [item.id] : [],
-      );
-      if (visible.current.length) report.current?.(visible.current);
-    },
-  ).current;
+    );
+    if (visible.current.length) report.current?.(visible.current);
+  }).current;
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active' && visible.current.length)

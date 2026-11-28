@@ -48,6 +48,7 @@ export function ConnectedThread({ id }: { id: string }) {
   const [draft, setDraft] = useState<Draft>({ body: '', file: null });
   const [sending, setSending] = useState(false);
   const [openingFile, setOpeningFile] = useState(false);
+  const opening = useRef(false);
   const [opened, setOpened] = useState<OpenedFile | null>(null);
   const [sendError, setSendError] = useState('');
   const busy = useRef(false);
@@ -270,9 +271,10 @@ export function ConnectedThread({ id }: { id: string }) {
     if (busy.current) return;
     busy.current = true;
     setSending(true);
+    setSendError('');
     try {
       const selection = await pickFile(photo);
-      if (!selection) return;
+      if (!selection || !alive.current) return;
       const file = await files.stage(selection);
       if (!alive.current) return;
       await drafts.flush(id);
@@ -287,7 +289,9 @@ export function ConnectedThread({ id }: { id: string }) {
       setSendError(
         error instanceof Error && error.message.startsWith('Choose a ')
           ? error.message
-          : 'Couldn’t save this attachment. Check device storage and try again.',
+          : photo
+            ? 'Couldn’t open or save the photo. Choose it again or try Browse files.'
+            : 'Couldn’t open or save the file. Check device storage and try again.',
       );
     } finally {
       busy.current = false;
@@ -312,7 +316,8 @@ export function ConnectedThread({ id }: { id: string }) {
     const attachment = locals
       .flatMap(({ message }) => message.attachments)
       .find((item) => item.id === attachmentId);
-    if (!attachment || openingFile) return;
+    if (!attachment || opening.current) return;
+    opening.current = true;
     setActionError('');
     setOpeningFile(true);
     let unloaded: string | undefined;
@@ -329,6 +334,7 @@ export function ConnectedThread({ id }: { id: string }) {
       setActionError(requestMessage(error, 'Couldn’t open the attachment.'));
     } finally {
       if (unloaded) await discardFile(unloaded);
+      opening.current = false;
       setOpeningFile(false);
     }
   }
@@ -543,6 +549,7 @@ export function ConnectedThread({ id }: { id: string }) {
               { text: 'Cancel', style: 'cancel' },
             ]),
           onRemoveAttachment: () => {
+            if (busy.current) return;
             edit({ ...draft, file: null });
             void drafts
               .flush(id)
