@@ -1,0 +1,92 @@
+name: ChatApp desktop
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  EXPO_PUBLIC_API_BASE_URL: ${{ vars.CHATAPP_DESKTOP_API_ORIGIN || 'https://api.example.com' }}
+  CHATAPP_DESKTOP_SERVICE_ORIGINS: ${{ vars.CHATAPP_DESKTOP_STORAGE_ORIGINS }}
+
+jobs:
+  renderer:
+    name: Linux Electron and SQLite smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@11.19.1
+      - run: npm ci --include=dev
+      - run: npm run build -w @chatapp/desktop
+        env:
+          DATABASE_URL: mongodb://CHATAPP_SERVER_ONLY_CANARY.invalid/chatapp_test
+          AUTH_SIGNING_KEY: CHATAPP_AUTH_KEY_CANARY
+          S3_SECRET_ACCESS_KEY: CHATAPP_STORAGE_CANARY
+      - run: npm run test -w @chatapp/desktop
+      - name: Inspect renderer for secrets
+        run: |
+          if rg -i -l 'CHATAPP_(SERVER_ONLY|AUTH_KEY|STORAGE)_CANARY|mongodb(\+srv)?://' apps/desktop/dist/renderer; then
+            exit 1
+          fi
+          docker run --rm -v "$PWD/apps/desktop/dist:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.28.0 dir --redact --no-banner /scan
+      - run: xvfb-run -a npm run test:smoke -w @chatapp/desktop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-electron-evidence
+          path: apps/desktop/dist/smoke
+          if-no-files-found: error
+
+  mac:
+    name: macOS ${{ matrix.arch }} evaluation DMG
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            executable: arm64
+          - runner: macos-15-intel
+            arch: x64
+            executable: x86_64
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@11.19.1
+      - run: npm ci --include=dev
+      - run: npm run build -w @chatapp/desktop
+      - run: npm run test -w @chatapp/desktop
+      - name: Build an ad hoc signed evaluation DMG
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run package:mac -w @chatapp/desktop -- --${{ matrix.arch }} --config.mac.identity=-
+      - name: Mount and inspect the DMG and launch a copied application bundle
+        working-directory: apps/desktop
+        run: bash scripts/inspect-mac.sh "${{ matrix.executable }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chatapp-macos-${{ matrix.arch }}-evaluation
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.txt
+            apps/desktop/release/launch.log
+          if-no-files-found: error
+          retention-days: 14
