@@ -67,7 +67,9 @@ async function signIn(window, user) {
     );
     await enter(window, 'Email', user.email);
     await enter(window, 'Password', user.password);
-    await window.click('Sign in');
+    const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    await window.call('Input.dispatchKeyEvent', { ...key, type: 'keyDown' });
+    await window.call('Input.dispatchKeyEvent', { ...key, type: 'keyUp' });
   }
   try {
     await waitFor('authenticated conversation sidebar', () =>
@@ -76,7 +78,8 @@ async function signIn(window, user) {
   } catch (error) {
     const diagnostic = await window.evaluate(`({
       route: location.pathname,
-      notices: [...document.querySelectorAll('[role="alert"]')].map((item) => item.textContent),
+      screenText: document.body.innerText.slice(0, 400),
+      inputLengths: [...document.querySelectorAll('input')].map((item) => item.value.length),
     })`);
     throw new Error(`Sign-in screen state: ${JSON.stringify(diagnostic)}`, {
       cause: error,
