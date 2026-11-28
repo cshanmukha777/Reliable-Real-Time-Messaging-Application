@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Image, Modal, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -52,10 +52,12 @@ export function ConnectedThread({ id }: { id: string }) {
   const [sendError, setSendError] = useState('');
   const busy = useRef(false);
   const editRevision = useRef(0);
+  const [pagingHistory, setPagingHistory] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const epoch = useRef(0);
   const alive = useRef(true);
   const focused = useRef(false);
+  const paging = useRef(false);
 
   useEffect(() => {
     alive.current = true;
@@ -111,15 +113,15 @@ export function ConnectedThread({ id }: { id: string }) {
   );
 
   const load = useCallback(
-    async (after?: string) => {
+    async (after?: string, signal?: AbortSignal) => {
       const run = ++epoch.current;
       const revision = store.membershipRevision();
       setLoading(true);
       setLoadError('');
       try {
         const [detail, page] = await Promise.all([
-          api.details(id),
-          api.reconcile(id, after),
+          api.details(id, signal),
+          api.reconcile(id, after, signal),
         ]);
         if (epoch.current !== run) return;
         await store.applyHistory(id, page, Date.now(), detail, revision);
@@ -152,9 +154,11 @@ export function ConnectedThread({ id }: { id: string }) {
 
   useFocusEffect(
     useCallback(() => {
-      void load();
+      const controller = new AbortController();
+      void load(undefined, controller.signal);
       return () => {
         epoch.current++;
+        controller.abort();
         void drafts.flush(id).catch(() => undefined);
       };
     }, [load, drafts, id]),
@@ -194,6 +198,25 @@ export function ConnectedThread({ id }: { id: string }) {
     },
     [id, realtime],
   );
+
+  async function olderHistory() {
+    const older = olderCursor ?? cursor;
+    if (!older || paging.current) return;
+    paging.current = true;
+    setPagingHistory(true);
+    setActionError('');
+    try {
+      if (olderCursor) {
+        if (!(await realtime.older(id, olderCursor)))
+          setActionError('Reconnect to load older messages.');
+      } else await load(older);
+    } catch {
+      setActionError('Couldn’t load older messages.');
+    } finally {
+      paging.current = false;
+      setPagingHistory(false);
+    }
+  }
 
   function edit(next: Draft) {
     setDraft(next);
@@ -310,6 +333,64 @@ export function ConnectedThread({ id }: { id: string }) {
     }
   }
 
+  const group = conversation?.kind === 'GROUP';
+  const userId = accountScope?.userId;
+  const entries = useMemo(() => {
+    if (!userId) return [];
+    const byId = new Map(locals.map((entry) => [entry.message.id, entry]));
+    return threadEntries(
+      locals.map((entry) => entry.message),
+      userId,
+      group,
+    ).map((entry): ThreadEntry => {
+      if ('divider' in entry) return entry;
+      const local = byId.get(entry.id);
+      if (!local?.state || local.state === 'CONFIRMED') {
+        const receipt = local?.receipt;
+        if (entry.direction !== 'outgoing' || !receipt?.eligible) return entry;
+        const status =
+          receipt.read === receipt.eligible
+            ? 'read'
+            : receipt.delivered === receipt.eligible
+              ? 'delivered'
+              : 'sent';
+        return {
+          ...entry,
+          status,
+          ...(group && {
+            stateDetail: `Delivered ${receipt.delivered} of ${receipt.eligible} · Read ${receipt.read} of ${receipt.eligible}`,
+          }),
+        };
+      }
+      const failed = ['FAILED', 'BLOCKED_AUTH', 'BLOCKED_ACCESS'].includes(
+        local.state,
+      );
+      const uploading = progress(entry.id);
+      return {
+        ...entry,
+        status: failed
+          ? 'failed'
+          : ['QUEUED', 'RETRY_WAIT'].includes(local.state)
+            ? 'queued'
+            : 'sending',
+        ...(local.file && {
+          attachments: [
+            {
+              name: local.file.input.fileName,
+              detail: fileSize(local.file.input.size),
+            },
+          ],
+        }),
+        ...(local.state === 'RETRY_WAIT' && {
+          retryable: local.error !== 'RATE_LIMITED',
+        }),
+        ...(uploading !== undefined && {
+          stateDetail: `Uploading ${Math.round(Math.min(100, uploading))}%`,
+        }),
+        ...(local.error && { stateDetail: failureLabel(local.error) }),
+      };
+    });
+  }, [locals, userId, group, progress, version]);
   if (!conversation || !accountScope)
     return (
       <AppScreen>
@@ -322,60 +403,6 @@ export function ConnectedThread({ id }: { id: string }) {
       </AppScreen>
     );
 
-  const group = conversation.kind === 'GROUP';
-  const byId = new Map(locals.map((entry) => [entry.message.id, entry]));
-  const entries: ThreadEntry[] = threadEntries(
-    locals.map((entry) => entry.message),
-    accountScope.userId,
-    group,
-  ).map((entry) => {
-    if ('divider' in entry) return entry;
-    const local = byId.get(entry.id);
-    if (!local?.state || local.state === 'CONFIRMED') {
-      const receipt = local?.receipt;
-      if (entry.direction !== 'outgoing' || !receipt?.eligible) return entry;
-      const status =
-        receipt.read === receipt.eligible
-          ? 'read'
-          : receipt.delivered === receipt.eligible
-            ? 'delivered'
-            : 'sent';
-      return {
-        ...entry,
-        status,
-        ...(group && {
-          stateDetail: `Delivered ${receipt.delivered} of ${receipt.eligible} · Read ${receipt.read} of ${receipt.eligible}`,
-        }),
-      };
-    }
-    const failed = ['FAILED', 'BLOCKED_AUTH', 'BLOCKED_ACCESS'].includes(
-      local.state,
-    );
-    const uploading = progress(entry.id);
-    return {
-      ...entry,
-      status: failed
-        ? 'failed'
-        : ['QUEUED', 'RETRY_WAIT'].includes(local.state)
-          ? 'queued'
-          : 'sending',
-      ...(local.file && {
-        attachments: [
-          {
-            name: local.file.input.fileName,
-            detail: fileSize(local.file.input.size),
-          },
-        ],
-      }),
-      ...(local.state === 'RETRY_WAIT' && {
-        retryable: local.error !== 'RATE_LIMITED',
-      }),
-      ...(uploading !== undefined && {
-        stateDetail: `Uploading ${Math.round(Math.min(100, uploading))}%`,
-      }),
-      ...(local.error && { stateDetail: failureLabel(local.error) }),
-    };
-  });
   const file = draft.file;
   const online = realtime.presence(id);
   const typingId = [...(realtime.typing(id) ?? [])].find(
@@ -465,15 +492,8 @@ export function ConnectedThread({ id }: { id: string }) {
                 kind="quiet"
                 label="Older messages"
                 disabled={loading || sending}
-                onPress={() => {
-                  if (olderCursor)
-                    void realtime
-                      .older(id, olderCursor)
-                      .catch(() =>
-                        setActionError('Couldn’t load older messages.'),
-                      );
-                  else void load(older);
-                }}
+                loading={pagingHistory}
+                onPress={() => void olderHistory()}
               />
             )}
           </View>
