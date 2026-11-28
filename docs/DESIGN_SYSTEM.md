@@ -45,3 +45,7 @@ Text scales by default. Avatar initials are decorative and retain their fixed si
 ## Icons and motion
 
 Lucide icons share a 1.65 stroke. Common controls use 18-unit icons and dense status marks use 14 or 16. Icon-only actions have explicit labels. Pressed controls change surface or opacity. Navigation fades and newly composed bubbles enter with a short fade when reduced motion is off. Progress is explicit and typing dots are still. See the [component catalog](UI_COMPONENT_CATALOG.md).
+
+## Desktop layout
+
+The desktop sidebar keeps conversation browsing and inbox search next to the active thread. The normal window has a 720 × 500 minimum, restores visible bounds, and continues to use the mobile palette, keyboard focus styles, virtualized lists, composer, and attachment states. At a narrow effective viewport, the layout shows the active pane. The Settings appearance control applies light, dark or system preferences on desktop.

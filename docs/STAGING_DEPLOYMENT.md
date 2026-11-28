@@ -13,3 +13,7 @@ Before enabling traffic: deploy API, verify `/v1/health/live` and `/v1/health/re
 3. Install builds on physical iOS and Android phones. Use two test accounts, opt in from Notifications, and confirm server registration is associated with the intended session without logging its token.
 4. Send a message from the second account. Confirm ticket and receipt, capture the actual generic alert, and tap it in foreground, background and after termination. Repeat for a muted chat, an active chat, expired or revoked authorization, and a message deleted before the tap.
 5. Deny and later restore OS permission, sign out and switch accounts, and verify a second registered device behaves correctly. Record each result using the [Stage 9 matrix](TEST_PLAN.md#stage-9-native-device-matrix).
+
+## Desktop origin
+
+Add `https://chatapp.invalid` to the explicit API `CORS_ORIGINS` and private bucket CORS policy when deploying for Electron. Use the staging HTTPS API and public signed-object origin in the desktop build. Keep the MongoDB replica set and backing objects private. Use the [desktop user guide](USER_GUIDE.md) and [macOS release guide](RELEASE_GUIDE.md) for build settings and deployment verification.

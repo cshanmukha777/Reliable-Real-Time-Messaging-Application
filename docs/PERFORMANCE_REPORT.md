@@ -29,3 +29,7 @@ Measured 29 November 2026 (IST) on Linux x86_64, Node 24.22.3, MongoDB 7.0.40 an
 | Signed download grant, GET and byte check           |      10 |        10.2 |     13.2 |
 
 The acknowledged send had the highest p95 of the measured operations. The small sample and shared host do not isolate its bottleneck. Device rendering, time to recipient delivery, complete reconnect latency, and screen-to-screen timings remain unmeasured. The Socket.IO integration exercised correctness and replay but is not a device timing sample.
+
+## Stage 10 desktop
+
+Linux production bundle and unpacked packaging were exercised using Node 24.22.3 and Electron 45.5.0. The running Electron process could not be measured in this workspace because Chromium's single-instance initialization hit an OS socket restriction. Desktop startup, idle CPU, memory, scrolling and cross-client latency have no local sample sizes or percentile results. Use the production build, a synthetic inbox and the measurements listed in the [desktop test plan](TEST_PLAN.md#stage-10). The existing Stage 9 loopback timings above are evidence of the shared services. The macOS workflow records architecture-specific package size and SHA-256 when it produces an artifact.

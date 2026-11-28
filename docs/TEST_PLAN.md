@@ -46,3 +46,21 @@ Use the [development build setup](LOCAL_DEVELOPMENT.md#mobile-development). Star
 | Account switch and revocation        | Open an old tap after changing accounts/backend or being removed. Check unavailable feedback, no protected content, and no notifications to a revoked registration.                    |
 
 For provider work, follow [staging setup](STAGING_DEPLOYMENT.md). Capture an actual Expo ticket/receipt and an observed alert independently. Record delivery and foreground/background/terminated tap outcomes separately.
+
+## Stage 10
+
+Run the existing unit, HTTP and MongoDB/private-storage/Socket.IO suites first. Run `npm run test -w @chatapp/desktop` for the sender/frame guard, safe path mapping, attachment and credential limits, deep-link parsing and encrypted or volatile credential behavior. Build using `npm run build -w @chatapp/desktop`. On Linux with a display, or under `xvfb-run -a`, run `npm run test:smoke -w @chatapp/desktop`. It checks the production export in a real Electron window, isolated page surface, invalid IPC, SQLite probe write/read and restoration after relaunch.
+
+| Scenario                              | Required observation                                                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Native OS controls and close/minimize | Menu and shortcuts open the intended screens, tray restores, focus returns to the composer, and Quit ends the process                                  |
+| Renderer reload and sleep/wake        | One active client and worker, current account restored, no duplicate send                                                                              |
+| Offline launch and interruption       | Queue or draft survives retry or restart with original UUID, and attachment resume uses the existing upload identity                                   |
+| Direct/group interoperability         | Use two desktop accounts and a native device. Check both directions, typing, presence, delivery/read, search, revoked access, deletion and attachments |
+| Notification eligibility              | Opt-in and mute, active-thread suppression, no private preview text, exact authorized conversation after tap                                           |
+| Native dialog and filesystem          | Cancellation, supported image/document selection, preview, inaccessible file, invalid types and size, safe download, and save cancellation             |
+| Desktop SQLite and account switch     | Try fresh profile, migrated data and restart. Verify old account state cannot appear while signed into another account or backend                      |
+| Mac evaluation DMG                    | Verify checksum, architecture and signature, mount, copy to Applications, launch and repeat the authenticated desktop path                             |
+| Mobile                                | Execute the [15-scenario matrix](#stage-9-native-device-matrix) using the same backend, physical push credentials and current native development build |
+
+For comparative performance, record OS, build, hardware, data size and sample count. Use consistent datasets for cold/warm startup, inbox and history loading, send and replay latency, attachment throughput, idle CPU and memory. Record p50/p95 only with sufficient repetitions. Record package sizes and SHA-256 independently by architecture.

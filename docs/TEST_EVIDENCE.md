@@ -118,3 +118,25 @@ Ran on 29 November 2026 (IST), Linux x86_64, Node 24.22.3 and npm 11.19.1. The r
 | `npm audit --json` and project advisory gate                | Full audit reported 3 high and 9 moderate package entries, 0 critical. The advisory gate passed with tracked DeepmergeTS and minimatch advisories. See [security findings](STAGE_9_FINAL_AUDIT.md#security-and-release).                |
 | Restore and measured timings                                | [Backup rehearsal](BACKUP_AND_RESTORE.md#stage-9-rehearsal) and [loopback measurements](PERFORMANCE_REPORT.md#stage-9-loopback-measurements).                                                                                           |
 | Native device and OS push                                   | **Not Verified.** No iOS Simulator, Android SDK/emulator, KVM, connected phones, staging host or push credentials. No new screenshots. See the [15-scenario matrix](TEST_PLAN.md#stage-9-native-device-matrix).                         |
+
+## Stage 10
+
+Local verification on Linux x86_64 with Node 24.22.3 and npm 11.19.1.
+
+| Command or evidence                                                                     | Outcome                                                                                                                      |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `npm run prisma:generate`                                                               | Prisma 6.19.3 client generated                                                                                               |
+| `npm test`                                                                              | 66 shared, API and mobile tests passed                                                                                       |
+| `npm run test:api`                                                                      | 3 authenticated HTTP/configuration tests passed                                                                              |
+| `npm run test:db`                                                                       | 25 tests passed against a disposable MongoDB 7.0.40 replica set, VersityGW 1.11.0 and real Socket.IO clients                 |
+| `npm run test -w @chatapp/desktop`                                                      | 6 file-validation, sender, URL, credential and encryption tests passed                                                       |
+| `npm run doctor -w @chatapp/mobile`                                                     | 20/20 checks passed                                                                                                          |
+| `npm run router:check -w @chatapp/mobile`                                               | Routes and configuration passed                                                                                              |
+| `npm run export:android -w @chatapp/mobile` and `npm run export:ios -w @chatapp/mobile` | Both production bundles exported with the HTTPS example origin                                                               |
+| `npm run check:security` and `node scripts/check-audit.mjs`                             | Both passed. Full audit retained the tooling advisories in the [security review](DESKTOP_SECURITY.md)                        |
+| `npm run build -w @chatapp/desktop`                                                     | Expo production web renderer, worker, SQLite WebAssembly and TypeScript main/preload built                                   |
+| `npm exec -w @chatapp/desktop -- electron-builder --linux dir --publish never`          | Linux x64 directory build completed and ASAR fuses were applied                                                              |
+| Real Electron app/window in this workspace                                              | Startup hit an OS denial at Chromium’s Unix socket singleton initialization. Linux GUI smoke is configured in GitHub Actions |
+| Native device, push staging and Apple distribution                                      | No mobile device, credentials, staging service, macOS runner or Apple identity in this workspace                             |
+
+The real-service tests checked idempotency across interrupted upload and send, sealed-object integrity, authorized scopes, presence, typing, delivery/read progression, membership revocation and replay recovery. Their clients are automated and do not provide mobile/desktop native UI or OS notification evidence.

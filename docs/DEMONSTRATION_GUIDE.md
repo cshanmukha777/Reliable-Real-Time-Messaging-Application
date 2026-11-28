@@ -42,3 +42,19 @@ Record all device and provider evidence using [the Stage 8 matrix](NATIVE_DEVICE
 6. **Actual alert and deep link if staging is configured.** With a physical registered device, background the app, send a message from the other account, then tap the generic alert. Verify the correct authorized thread, active-thread suppression and OS denial/re-enablement. Use [staging setup](STAGING_DEPLOYMENT.md) and the [device matrix](TEST_PLAN.md#stage-9-native-device-matrix).
 
 Record the demo on the running app with the evaluator’s device and build visible. If push credentials or hardware are unavailable, mark the real alert and tap demonstration as pending.
+
+## Desktop evaluation
+
+Use two synthetic accounts and a backend that both the installed desktop application and native phone can reach. Follow the [setup](USER_GUIDE.md), verify the intended commit, and prepare a small image and text file. Use the existing mobile demonstration for rubric-specific device evidence.
+
+| Time        | Action and evidence                                                                                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00–2:00   | Show the architecture and IPC files. Explain the packaged renderer, SQLite worker, private storage and shared API.                                                                                       |
+| 2:00–4:30   | Sign in, create direct and group conversations, use search, send two attachment types, observe typing, presence and receipts.                                                                            |
+| 4:30–6:00   | Use the menu and accelerators, restore from the tray, choose/save an attachment, and tap a generic alert into an authorized thread. Show mute and suppression in the active thread.                      |
+| 6:00–8:45   | Go offline, persist a draft or queue a message, close and reopen, then reconnect. Compare both clients and verify exactly one canonical message. Explain the original UUID, lease and replay cursor.     |
+| 8:45–10:15  | Send in each direction from a native phone and desktop. Check attachments and permissions. If the phone is unavailable, use the real-service integration evidence and identify the clients as automated. |
+| 10:15–12:00 | Show tests, the defect log and measured loopback evidence. Explain signature trust, packaging and remaining device and staging checks.                                                                   |
+| 12:00–14:00 | With a verified artifact, show the checksum, mount the DMG and launch the copied application. Otherwise show the actual workflow status and inspection instructions.                                     |
+
+Use a recording from the same revision or a live Actions run when networking, hardware or credentials are unavailable. Identify the OS, revision and whether the capture is from a development, evaluation or production build.
