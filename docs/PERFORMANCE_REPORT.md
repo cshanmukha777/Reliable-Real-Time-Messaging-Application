@@ -14,3 +14,18 @@ No native performance measurements are reported for Stage 8. The workspace has n
 | Notification tap-to-thread           | Physical push configuration unavailable |      0 | Pending |
 
 CI bundle exports and Node unit tests do not measure installed-app latency. The next run should record device model/OS/build, API commit, DB tier, dataset size, network profile, trial count, errors, p50 and p95 and compare against `QUALITY_GATES.md`.
+
+## Stage 9 loopback measurements
+
+Measured 29 November 2026 (IST) on Linux x86_64, Node 24.22.3, MongoDB 7.0.40 and VersityGW 1.11.0. Nest, the database, object store and Node HTTP client ran on one host. Two accounts shared one conversation seeded with 52 messages. Calls were serial and used an authenticated warm session. Attachment samples each transferred 256 KiB. Values are elapsed milliseconds and p95 uses nearest rank.
+
+| Operation                                           | Samples | Median (ms) | p95 (ms) |
+| --------------------------------------------------- | ------: | ----------: | -------: |
+| Inbox API response                                  |      20 |         9.8 |     56.2 |
+| History API, 50 messages                            |      20 |         8.7 |     28.5 |
+| Send request through canonical persistence response |      20 |        26.4 |    115.3 |
+| Authorized REST replay of the next committed event  |      20 |        10.3 |     34.7 |
+| Signed upload grant, PUT and server verification    |      10 |        28.0 |     49.1 |
+| Signed download grant, GET and byte check           |      10 |        10.2 |     13.2 |
+
+The acknowledged send had the highest p95 of the measured operations. The small sample and shared host do not isolate its bottleneck. Device rendering, time to recipient delivery, complete reconnect latency, and screen-to-screen timings remain unmeasured. The Socket.IO integration exercised correctness and replay but is not a device timing sample.
