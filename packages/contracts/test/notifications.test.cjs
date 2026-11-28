@@ -40,6 +40,7 @@ test('notification preference and opaque navigation payloads are bounded contrac
   );
   assert.equal(
     pushTargetSchema.safeParse({
+      v: 1,
       eventId: 'a'.repeat(24),
       conversationId: 'b'.repeat(24),
     }).success,
@@ -47,10 +48,17 @@ test('notification preference and opaque navigation payloads are bounded contrac
   );
   assert.equal(
     pushTargetSchema.safeParse({
+      v: 1,
       eventId: '../secret',
       conversationId: 'b'.repeat(24),
       body: 'private content',
     }).success,
     false,
   );
+});
+
+test('a push target rejects missing or unknown payload versions', () => {
+  const target = { eventId: 'a'.repeat(24), conversationId: 'b'.repeat(24) };
+  assert.equal(pushTargetSchema.safeParse(target).success, false);
+  assert.equal(pushTargetSchema.safeParse({ ...target, v: 2 }).success, false);
 });

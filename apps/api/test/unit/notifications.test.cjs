@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const { pushTargetSchema } = require('@chatapp/contracts');
 const {
   buildOpaquePush,
   isPushEligible,
@@ -53,6 +54,7 @@ test('push payload is stable, opaque and contains no message content', () => {
     conversationId: 'd'.repeat(24),
     messageId: 'e'.repeat(24),
   });
+  assert.deepEqual(pushTargetSchema.parse(payload.data), payload.data);
   assert.equal(payload.collapseId, payload.data.eventId);
   assert.equal(JSON.stringify(payload).includes('message body'), false);
 });
