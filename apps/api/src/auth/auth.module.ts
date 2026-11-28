@@ -21,6 +21,6 @@ import { TokenService } from './token.service';
     AccessTokenGuard,
     AuthThrottle,
   ],
-  exports: [AccessTokenGuard, SessionService, TokenService],
+  exports: [AccessTokenGuard, AuthThrottle, SessionService, TokenService],
 })
 export class AuthModule {}
