@@ -297,7 +297,7 @@ function installHandlers(origins: string[]) {
       typeof value.unread !== 'boolean'
     )
       throw new Error('Invalid connection state');
-    if (!scope) return;
+    if (!scope || (value.status === status && value.unread === unread)) return;
     status = value.status;
     unread = value.unread;
     updateTray();

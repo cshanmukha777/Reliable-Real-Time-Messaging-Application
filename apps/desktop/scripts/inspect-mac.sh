@@ -33,7 +33,11 @@ for (const item of ['dist/main.js', 'dist/preload.js', 'dist/renderer/index.html
   assert(entries.includes('/' + item), 'missing packaged file: ' + item);
 }
 assert(entries.some((entry) => entry.endsWith('.wasm')));
-assert(!entries.some((entry) => /(^|\/)(?:\.env(?:\..*)?|test|node_modules)(?:\/|$)/.test(entry) && !entry.startsWith('/dist/renderer/assets/node_modules/')));
+assert(!entries.some((entry) => /(^|\/)(?:\.env(?:\..*)?|test|node_modules)(?:\/|$)/.test(entry)));
+for (const entry of entries.filter((entry) => /\.(?:js|html|json)$/.test(entry))) {
+  const contents = asar.extractFile(process.argv[2], entry.slice(1)).toString('utf8');
+  assert(!/CHATAPP_(SERVER_ONLY|AUTH_KEY|STORAGE)_CANARY|mongodb(?:\+srv)?:\/\//i.test(contents), 'server configuration in ' + entry);
+}
 JS
 mkdir "$evaluation/Applications"
 ditto "$app" "$evaluation/Applications/$name.app"
@@ -41,7 +45,10 @@ ditto "$app" "$evaluation/Applications/$name.app"
 pid=$!
 for i in {1..10}; do
   sleep 1
-  kill -0 "$pid"
+  if ! kill -0 "$pid" 2>/dev/null; then
+    cat release/launch.log
+    exit 1
+  fi
 done
 test -d "$evaluation/profile"
 (cd release && shasum -a 256 "$(basename "$dmg")") >release/SHA256SUMS.txt

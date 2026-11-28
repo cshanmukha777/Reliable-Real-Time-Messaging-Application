@@ -10,6 +10,7 @@ import {
   View,
   type FlatListProps,
 } from 'react-native';
+import { desktopBuild } from '../desktop';
 import { useReducedMotion, useTheme } from '../design/theme';
 import { measure, motion, radius, space } from '../design/tokens';
 import {
@@ -261,11 +262,17 @@ export function ThreadScreen({
     if (visible.current.length) report.current?.(visible.current);
   }).current;
   useEffect(() => {
+    const reportVisible = () => {
+      if (visible.current.length) report.current?.(visible.current);
+    };
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && visible.current.length)
-        report.current?.(visible.current);
+      if (state === 'active') reportVisible();
     });
-    return () => subscription.remove();
+    if (desktopBuild) window.addEventListener('focus', reportVisible);
+    return () => {
+      subscription.remove();
+      if (desktopBuild) window.removeEventListener('focus', reportVisible);
+    };
   }, []);
 
   return (

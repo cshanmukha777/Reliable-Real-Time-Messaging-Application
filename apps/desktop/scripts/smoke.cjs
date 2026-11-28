@@ -117,6 +117,21 @@ async function launch(profile, verify) {
       const image = await call('Page.captureScreenshot', { format: 'png' });
       await writeFile(join(evidence, name), Buffer.from(image.data, 'base64'));
     };
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data);
+      if (message.method === 'Runtime.exceptionThrown')
+        console.error(
+          message.params.exceptionDetails.exception?.description ||
+            message.params.exceptionDetails.text,
+        );
+      if (
+        message.method === 'Log.entryAdded' &&
+        message.params.entry.level === 'error'
+      )
+        console.error(message.params.entry.text);
+    });
+    await call('Runtime.enable');
+    await call('Log.enable');
     await waitFor('sign-in screen', () => hasText('Sign in'));
     assert.deepEqual(
       await evaluate(`(async () => {
