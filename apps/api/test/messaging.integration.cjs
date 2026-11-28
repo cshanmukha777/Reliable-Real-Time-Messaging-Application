@@ -303,8 +303,11 @@ test(
     );
 
     await t.test('a revoked push session is not dispatched to', async () => {
-      const receiver = await register('RevokedPushSession');
-      const chat = await request('conversations/direct', ada, 'POST', {
+      const [sender, receiver] = await Promise.all([
+        register('RevokedPushSender'),
+        register('RevokedPushSession'),
+      ]);
+      const chat = await request('conversations/direct', sender, 'POST', {
         userId: user(receiver),
       });
       await request('notifications/devices', receiver, 'PUT', {
@@ -328,7 +331,7 @@ test(
       );
       const message = await send(
         chat.id,
-        ada,
+        sender,
         'queued after device revocation',
       );
       const originalFetch = global.fetch;
