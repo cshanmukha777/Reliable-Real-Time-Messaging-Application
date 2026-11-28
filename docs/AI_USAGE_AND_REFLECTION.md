@@ -26,3 +26,7 @@ Codex assisted with code and test changes for the push dispatch path, notificati
 - What did I learn about push delivery guarantees, account-scoped tokens, or native permissions?
 - Which iOS/Android/device/provider tests did I personally run, with device/build/commit details?
 - Which automated result did I reproduce independently?
+
+## Stage 9
+
+Codex inspected the merged implementation and the course rubric, traced notification payloads across API and mobile, changed app and server code, added regression tests, ran verification commands, and prepared the evidence and pull request. The version-field fix was prompted by comparing the real dispatch payload with the strict mobile parser. Receipt and session regressions were checked with real MongoDB and controlled provider responses. Student-authored observations, independent verification and personal learning should be recorded by the student after repeating the device demonstration.

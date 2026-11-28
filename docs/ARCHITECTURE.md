@@ -68,3 +68,11 @@ References: [Prisma MongoDB connector](https://www.prisma.io/docs/orm/v6/overvie
 ## Stage 7 implementation
 
 The [real-time architecture](REALTIME_ARCHITECTURE.md) documents the implemented transactional event log, scoped Socket.IO hints, authenticated replay and atomic SQLite projection. The initial deployment uses a single API instance and the [count-based retention policy](EVENT_REPLAY_AND_RETENTION.md).
+
+## Stage 9 mobile boundaries
+
+Expo Router protects the authenticated stack. A notification carries a strict version-1 shape with opaque IDs. The tap runtime consumes the native response, cancels superseded or previous-session validation, and uses the active authenticated API to fetch the conversation before routing. Unavailable conversations return to Inbox with feedback. Message IDs are optional hints. The thread displays canonical history and deleted-message state through REST/replay. A reliable, authorized cross-page message anchor is deferred.
+
+Inbox and conversation history use FlatList. The inverted history puts the latest item at offset zero, appends older pages away from the composer, and uses native viewability to supply read-ack candidates. Session scope, focus, foreground state, and SQLite authorization checks still decide whether to acknowledge. Outbox operations remain transactional SQLite records with immutable client IDs. AsyncStorage retains a versioned installation UUID and small notification preferences.
+
+Push registration is tied to an authenticated session ID. Dispatch ignores expired and revoked sessions and checks the recipient’s membership, mute state and current conversation. A delayed invalid-token receipt only disables the same token version. Legacy registrations without session binding remain ineligible until the client re-registers on foreground. Apply the additive Prisma fields before deploying the Stage 9 API. Provider receipt handling and push suppression cannot retract a notification already accepted by the OS.
