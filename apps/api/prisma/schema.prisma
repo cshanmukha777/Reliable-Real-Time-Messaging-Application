@@ -173,6 +173,7 @@ model RealtimeEvent {
   type            String
   conversationId  String         @db.ObjectId
   messageId       String?        @db.ObjectId
+  senderId        String?        @db.ObjectId
   messageSequence Int?
   affectedUserId  String?        @db.ObjectId
   createdAt       DateTime
@@ -199,4 +200,64 @@ model Receipt {
   @@index([conversationId, recipientId, eligible])
   @@index([messageId, eligible])
   @@map("receipts")
+}
+
+model PushDevice {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  installationId String
+  token          String   @unique
+  platform       String
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  @@unique([userId, installationId])
+  @@index([userId, enabled])
+  @@map("push_devices")
+}
+
+model NotificationPreference {
+  id        String   @id @map("_id") @db.ObjectId
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+  @@map("notification_preferences")
+}
+
+model ConversationNotificationPreference {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  conversationId String   @db.ObjectId
+  muted          Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+  @@unique([userId, conversationId])
+  @@index([conversationId, userId])
+  @@map("conversation_notification_preferences")
+}
+
+model PushDispatch {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  eventId        String   @db.ObjectId
+  recipientId    String   @db.ObjectId
+  conversationId String   @db.ObjectId
+  messageId      String?  @db.ObjectId
+  state          String   @default("PENDING")
+  availableAt    DateTime @default(now())
+  attempts       Int      @default(0)
+  lease          String?
+  createdAt      DateTime @default(now())
+  @@unique([eventId, recipientId])
+  @@index([state, availableAt, createdAt])
+  @@map("push_dispatches")
+}
+
+model PushDelivery {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  dispatchId     String   @db.ObjectId
+  deviceId       String   @db.ObjectId
+  state          String
+  providerTicket String?
+  updatedAt      DateTime @updatedAt
+  @@unique([dispatchId, deviceId])
+  @@index([state, updatedAt])
+  @@map("push_deliveries")
 }
