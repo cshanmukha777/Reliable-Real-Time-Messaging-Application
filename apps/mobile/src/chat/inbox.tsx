@@ -1,3 +1,4 @@
+import { desktopBuild } from '../desktop';
 import { memo, useState } from 'react';
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Icon } from '../components/icons';
@@ -199,7 +200,11 @@ export function InboxScreen({
         <View style={styles.titleLine}>
           <AppText
             accessibilityRole="header"
-            variant={width / fontScale < 360 ? 'displayCompact' : 'display'}
+            variant={
+              desktopBuild || width / fontScale < 360
+                ? 'displayCompact'
+                : 'display'
+            }
             style={styles.name}
           >
             Conversations

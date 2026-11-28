@@ -123,7 +123,10 @@ test('SQLite rollback prevents cursor advancement across a gap or failed message
   const dir = await mkdtemp(join(tmpdir(), 'chatapp-atomic-sync-'));
   t.after(() => rm(dir, { force: true, recursive: true }));
   const path = join(dir, 'scope.db');
-  let { store, projection } = await start(path);
+  const notified = [];
+  const observe = (message) => notified.push(message.id);
+  let { store } = await start(path);
+  let projection = new RealtimeProjection(store, observe);
   await bootstrap(projection);
   const p = page('CONVERSATION', 2, [
     { sequence: 1, type: 'message.created', message: incoming(first) },
@@ -137,8 +140,10 @@ test('SQLite rollback prevents cursor advancement across a gap or failed message
     .exec(`CREATE TRIGGER fail_second BEFORE INSERT ON messages WHEN NEW.server_id='${second}'
     BEGIN SELECT RAISE(ABORT,'injected failure'); END;`);
   await assert.rejects(projection.apply(p, current), /injected failure/);
+  assert.deepEqual(notified, []);
   await store.db.close();
-  ({ store, projection } = await start(path));
+  ({ store } = await start(path));
+  projection = new RealtimeProjection(store, observe);
   try {
     assert.equal((await projection.cursor('CONVERSATION', id)).cursor, 0);
     assert.equal((await store.thread(id)).rows.length, 0);
@@ -148,6 +153,7 @@ test('SQLite rollback prevents cursor advancement across a gap or failed message
     await projection.apply(p, current);
     assert.equal((await projection.cursor('CONVERSATION', id)).cursor, 2);
     assert.equal((await store.thread(id)).rows.length, 2);
+    assert.deepEqual(notified, [first, second]);
   } finally {
     await store.db.close();
   }

@@ -1,3 +1,5 @@
+import { desktopBuild, windowIsActive } from '../desktop';
+import { confirmAction } from './desktop-window';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Image, Modal, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -49,6 +51,7 @@ export function ConnectedThread({ id }: { id: string }) {
   const [sending, setSending] = useState(false);
   const [openingFile, setOpeningFile] = useState(false);
   const opening = useRef(false);
+  const [desktopPreview, setDesktopPreview] = useState<string>();
   const [opened, setOpened] = useState<OpenedFile | null>(null);
   const [sendError, setSendError] = useState('');
   const busy = useRef(false);
@@ -194,7 +197,10 @@ export function ConnectedThread({ id }: { id: string }) {
       realtime.visible(
         id,
         ids,
-        () => focused.current && AppState.currentState === 'active',
+        () =>
+          focused.current &&
+          AppState.currentState === 'active' &&
+          windowIsActive(),
       );
     },
     [id, realtime],
@@ -339,6 +345,28 @@ export function ConnectedThread({ id }: { id: string }) {
     }
   }
 
+  const staged = draft.file;
+  useEffect(() => {
+    if (!desktopBuild || !staged?.input.mimeType.startsWith('image/')) return;
+    let canceled = false;
+    let objectUrl: string | undefined;
+    setDesktopPreview(undefined);
+    void files
+      .preview(staged.id, staged.input.mimeType)
+      .then((url) => {
+        if (canceled) void discardFile(url);
+        else {
+          objectUrl = url;
+          setDesktopPreview(url);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      canceled = true;
+      if (objectUrl) void discardFile(objectUrl);
+    };
+  }, [files, staged]);
+
   const group = conversation?.kind === 'GROUP';
   const userId = accountScope?.userId;
   const entries = useMemo(() => {
@@ -467,17 +495,11 @@ export function ConnectedThread({ id }: { id: string }) {
             }),
         })}
         onDelete={(messageId) =>
-          Alert.alert(
+          confirmAction(
             'Delete message?',
             'This removes the message for everyone.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: () => void remove(messageId),
-              },
-            ],
+            'Delete',
+            () => void remove(messageId),
           )
         }
         onOpenAttachment={(item) => void open(item.id)}
@@ -543,11 +565,13 @@ export function ConnectedThread({ id }: { id: string }) {
           onChange: (body) => edit({ ...draft, body }),
           onSend: () => void send(),
           onAttach: () =>
-            Alert.alert('Add an attachment', undefined, [
-              { text: 'Photo library', onPress: () => void select(true) },
-              { text: 'Browse files', onPress: () => void select(false) },
-              { text: 'Cancel', style: 'cancel' },
-            ]),
+            desktopBuild
+              ? void select(false)
+              : Alert.alert('Add an attachment', undefined, [
+                  { text: 'Photo library', onPress: () => void select(true) },
+                  { text: 'Browse files', onPress: () => void select(false) },
+                  { text: 'Cancel', style: 'cancel' },
+                ]),
           onRemoveAttachment: () => {
             if (busy.current) return;
             edit({ ...draft, file: null });
@@ -566,12 +590,15 @@ export function ConnectedThread({ id }: { id: string }) {
             attachment: {
               name: file.input.fileName,
               detail: fileSize(file.input.size),
-              ...(file.input.mimeType.startsWith('image/') && {
-                image: {
-                  source: { uri: files.path(file.id) },
-                  description: file.input.fileName,
-                },
-              }),
+              ...(file.input.mimeType.startsWith('image/') &&
+                (!desktopBuild || desktopPreview) && {
+                  image: {
+                    source: {
+                      uri: desktopBuild ? desktopPreview : files.path(file.id),
+                    },
+                    description: file.input.fileName,
+                  },
+                }),
             },
           }),
         }}
@@ -589,6 +616,16 @@ export function ConnectedThread({ id }: { id: string }) {
                 />
               }
             />
+            {desktopBuild && (
+              <AppButton
+                label="Save image"
+                onPress={() => {
+                  void shareFile(opened.uri, opened.file).catch(() =>
+                    setActionError('Couldn’t save the image.'),
+                  );
+                }}
+              />
+            )}
             <Image
               source={{ uri: opened.uri }}
               accessibilityLabel={opened.file.fileName}

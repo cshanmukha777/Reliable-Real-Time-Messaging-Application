@@ -10,6 +10,7 @@ import { SessionProvider, useSession } from '../src/auth/session-provider';
 import { sessionRoutes } from '../src/auth/session-manager';
 import { openPreferences } from '../src/preferences';
 import { NotificationRuntime } from '../src/notifications/runtime';
+import { desktopBuild } from '../src/desktop';
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
@@ -142,7 +143,7 @@ function NativeFoundation() {
 }
 
 export default function RootLayout() {
-  if (process.env.EXPO_OS === 'web') {
+  if (process.env.EXPO_OS === 'web' && !desktopBuild) {
     if (__DEV__ && process.env.EXPO_PUBLIC_DESIGN_PREVIEW === '1') {
       const { DesignPreview } =
         require('../src/previews/design-system/preview') as typeof import('../src/previews/design-system/preview');

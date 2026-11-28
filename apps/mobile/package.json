@@ -11,7 +11,8 @@
     "router:check": "expo config --type public --json | node ../../scripts/check-router.mjs",
     "export:android": "expo export --platform android --output-dir dist/android",
     "export:ios": "expo export --platform ios --output-dir dist/ios",
-    "preview": "expo start --web"
+    "preview": "expo start --web",
+    "export:desktop": "node ../../apps/desktop/scripts/export-renderer.cjs"
   },
   "dependencies": {
     "@chatapp/contracts": "0.2.0",

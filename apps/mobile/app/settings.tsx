@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { confirmAction } from '../src/messaging/desktop-window';
 import { router } from 'expo-router';
 import type { Appearance } from '@chatapp/contracts';
 import { ApiClient } from '../src/api-client';
@@ -112,15 +112,12 @@ export default function Settings() {
   }
 
   function confirmReset() {
-    Alert.alert('Restore default server?', defaultUrl, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Restore',
-        onPress: () => {
-          void applyBackend(defaultUrl, true);
-        },
-      },
-    ]);
+    confirmAction(
+      'Restore default server?',
+      defaultUrl,
+      'Restore',
+      () => void applyBackend(defaultUrl, true),
+    );
   }
 
   async function changeAppearance(appearance: Appearance) {

@@ -26,8 +26,13 @@ export type PendingReceipt = {
 
 export class RealtimeProjection {
   readonly store: OfflineStore;
-  constructor(store: OfflineStore) {
+  private readonly received: ((message: RealtimeMessage) => void) | undefined;
+  constructor(
+    store: OfflineStore,
+    received?: (message: RealtimeMessage) => void,
+  ) {
     this.store = store;
+    this.received = received;
   }
 
   cursor(stream: Stream, id: string) {
@@ -168,6 +173,7 @@ export class RealtimeProjection {
 
   async apply(page: ReplayPage, isCurrent: () => boolean) {
     if (page.snapshotRequired) throw new Error('SNAPSHOT_REQUIRED');
+    const received: RealtimeMessage[] = [];
     await this.store.db.transaction(async (tx) => {
       if (!isCurrent()) return;
       if (page.stream === 'ACCOUNT' && page.streamId !== this.store.userId)
@@ -189,8 +195,16 @@ export class RealtimeProjection {
         } else {
           if (entry.conversation?.id === page.streamId)
             await this.store.cacheConversation(tx, entry.conversation);
-          if (entry.message)
+          if (entry.message) {
             await this.message(tx, page.streamId, entry.message);
+            if (
+              this.received &&
+              entry.type === 'message.created' &&
+              !entry.message.deleted &&
+              entry.message.sender.id !== this.store.userId
+            )
+              received.push(entry.message);
+          }
         }
         cursor = entry.sequence;
       }
@@ -206,6 +220,7 @@ export class RealtimeProjection {
       );
     });
     this.store.notify();
+    if (isCurrent()) for (const message of received) this.received?.(message);
   }
 
   private async persistCursor(

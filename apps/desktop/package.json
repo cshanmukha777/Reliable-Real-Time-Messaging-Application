@@ -1,0 +1,58 @@
+{
+  "name": "@chatapp/desktop",
+  "productName": "Reliable Real-Time Messaging",
+  "version": "0.2.0",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build:main": "tsc",
+    "build": "npm run build:contracts --prefix ../.. && npm run export:desktop -w @chatapp/mobile && npm run build:main",
+    "start": "electron .",
+    "test": "npm run build:main && node --test test/*.test.cjs",
+    "package:mac": "electron-builder --mac dmg --publish never",
+    "test:smoke": "node scripts/smoke.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.cshanmukha777.chatapp.desktop",
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "target": [
+        "dmg"
+      ],
+      "icon": "assets/icon.png",
+      "hardenedRuntime": true
+    },
+    "protocols": [
+      {
+        "name": "ChatApp conversation",
+        "schemes": [
+          "chatapp-desktop"
+        ]
+      }
+    ],
+    "files": [
+      "dist/**/*.js",
+      "dist/renderer/**/*",
+      "assets/trayTemplate*.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "artifactName": "ChatApp-${version}-mac-${arch}.${ext}"
+  },
+  "description": "Reliable real-time messaging desktop client"
+}
