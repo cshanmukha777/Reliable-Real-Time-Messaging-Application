@@ -4,17 +4,18 @@ import { router, usePathname } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { pushTargetSchema } from '@chatapp/contracts';
+import type { SessionManager } from '../auth/session-manager';
 import { useSession } from '../auth/session-provider';
 import {
   readNotificationPreferences,
   saveNotificationPreferences,
 } from './preferences';
-
 import { useMessaging } from '../messaging/use-api';
 import { registerPushToken, unregisterPushDevice } from './api';
 import { NotificationDestinations } from './destination';
 
 let notificationsEnabled = false;
+let presentationRevision = 0;
 let visibleConversation: string | null = null;
 const foregroundEvents = new Map<string, number>();
 
@@ -48,8 +49,11 @@ export function NotificationRuntime() {
   const pathname = usePathname();
   const { api } = useMessaging();
   const destinations = useRef(new NotificationDestinations()).current;
-  const [pending, setPending] =
-    useState<Notifications.NotificationResponse | null>(null);
+  const [pending, setPending] = useState<{
+    response: Notifications.NotificationResponse;
+    manager: SessionManager;
+    userId: string | null;
+  } | null>(null);
   const userId = state.phase === 'authenticated' ? state.user.id : null;
 
   useLayoutEffect(() => {
@@ -77,11 +81,13 @@ export function NotificationRuntime() {
       deviceToken?: Notifications.DevicePushToken,
     ) {
       const run = ++revision;
+      const presentation = presentationRevision;
       const current = () => {
         const session = manager.snapshot();
         return (
           active &&
           run === revision &&
+          presentation === presentationRevision &&
           session.phase === 'authenticated' &&
           session.user.id === userId
         );
@@ -146,7 +152,14 @@ export function NotificationRuntime() {
   useEffect(() => {
     const receive = (response: Notifications.NotificationResponse) => {
       if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER)
-        setPending(response);
+        setPending({
+          response,
+          manager,
+          userId: (() => {
+            const session = manager.snapshot();
+            return session.phase === 'authenticated' ? session.user.id : null;
+          })(),
+        });
       try {
         Notifications.clearLastNotificationResponse();
       } catch {
@@ -158,15 +171,20 @@ export function NotificationRuntime() {
     const last = Notifications.getLastNotificationResponse();
     if (last) receive(last);
     return () => subscription.remove();
-  }, []);
+  }, [manager]);
 
   useEffect(() => {
     if (!pending || !userId) return;
     // Consume this tap with the current account. A later account must have a
     // fresh tap, even if account switching interrupts the API request.
     setPending(null);
+    if (
+      pending.manager !== manager ||
+      (pending.userId && pending.userId !== userId)
+    )
+      return;
     void destinations.open(
-      pending.notification.request.content.data,
+      pending.response.notification.request.content.data,
       (id, signal) => api.details(id, signal),
       () => {
         const current = manager.snapshot();
@@ -190,5 +208,6 @@ export function NotificationRuntime() {
 }
 
 export function setNotificationPresentation(enabled: boolean) {
+  presentationRevision++;
   notificationsEnabled = enabled;
 }

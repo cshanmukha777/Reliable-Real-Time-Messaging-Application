@@ -10,11 +10,10 @@ import {
   Divider,
   Surface,
 } from '../src/components/primitives';
-import { LoadingState } from '../src/components/feedback';
+import { ErrorState, LoadingState } from '../src/components/feedback';
 import { useSession } from '../src/auth/session-provider';
 import { useMessaging } from '../src/messaging/use-api';
 import { BackButton } from '../src/messaging/screen';
-import { ErrorState } from '../src/components/feedback';
 import {
   readNotificationPreferences,
   saveNotificationPreferences,
@@ -43,14 +42,15 @@ export default function NotificationSettings() {
     Constants.expoConfig?.extra?.eas?.projectId;
 
   const refresh = useCallback(async () => {
-    const [saved, permission] = await Promise.all([
+    const [saved, permission, server] = await Promise.all([
       readNotificationPreferences(),
       Notifications.getPermissionsAsync(),
+      api.notificationPreference().catch(() => null),
     ]);
-    setPreferences(saved);
+    setPreferences({ ...saved, enabled: server?.enabled ?? saved.enabled });
     setGranted(permission.granted);
     setCanAskAgain(permission.canAskAgain);
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     void refresh().catch(() =>
@@ -112,12 +112,12 @@ export default function NotificationSettings() {
         Platform.OS as 'ios' | 'android',
       );
       await api.notificationPreference(true);
+      setNotificationPresentation(true);
       const next = await saveNotificationPreferences(preferences, {
         enabled: true,
         explanationSeen: true,
       });
       setPreferences(next);
-      setNotificationPresentation(true);
       setMessage('Push notifications are enabled for this device.');
     } catch {
       setMessage(
@@ -134,6 +134,7 @@ export default function NotificationSettings() {
     setMessage('');
     try {
       await api.notificationPreference(false);
+      setNotificationPresentation(false);
       await manager
         .authorized((access) =>
           unregisterPushDevice(
@@ -147,7 +148,6 @@ export default function NotificationSettings() {
         enabled: false,
       });
       setPreferences(next);
-      setNotificationPresentation(false);
       setMessage('Push notifications are off for this account.');
     } catch {
       setMessage('Could not update the server preference. Try again.');
