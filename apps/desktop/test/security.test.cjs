@@ -11,6 +11,7 @@ const test = require('node:test');
 const {
   deepLink,
   isRenderer,
+  permitsLoopback,
   rendererPath,
   trustedFrame,
   validCredential,
@@ -32,6 +33,17 @@ test('only the owned top frame at the renderer origin can invoke IPC', () => {
   assert.equal(trustedFrame(owner, owner, frame, frame), false);
   assert.equal(isRenderer('https://user@chatapp.invalid'), false);
   assert.equal(isRenderer('http://chatapp.invalid'), false);
+  assert.equal(permitsLoopback(true, 'loopback-network', origin, true), true);
+  assert.equal(permitsLoopback(false, 'loopback-network', origin, true), false);
+  assert.equal(
+    permitsLoopback(true, 'local-network-access', origin, false),
+    false,
+  );
+  assert.equal(
+    permitsLoopback(true, 'local-network-access', frame.url, true),
+    false,
+  );
+  assert.equal(permitsLoopback(true, 'media', origin, true), false);
 });
 
 test('renderer serves known SPA paths and rejects escaped resource paths', () => {

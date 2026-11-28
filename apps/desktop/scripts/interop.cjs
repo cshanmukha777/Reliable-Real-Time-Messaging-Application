@@ -29,10 +29,12 @@ function account(displayName) {
 }
 
 async function enter(window, label, text) {
-  const name = JSON.stringify(label);
+  const selector = JSON.stringify(
+    `input[aria-label="${label}"], textarea[aria-label="${label}"]`,
+  );
   await waitFor(label, () =>
     window.evaluate(`(() => {
-    const field = document.querySelector('input[aria-label=' + ${JSON.stringify(name)} + '], textarea[aria-label=' + ${JSON.stringify(name)} + ']');
+    const field = document.querySelector(${selector});
     if (!field || field.disabled || field.readOnly) return false;
     field.focus();
     field.select();
@@ -40,6 +42,11 @@ async function enter(window, label, text) {
   })()`),
   );
   await window.call('Input.insertText', { text });
+  await waitFor(`${label} to receive the input`, () =>
+    window.evaluate(
+      `document.querySelector(${selector})?.value === ${JSON.stringify(text)}`,
+    ),
+  );
 }
 
 async function signIn(window, user) {
@@ -49,13 +56,32 @@ async function signIn(window, user) {
     return null;
   });
   if (route === 'sign-in') {
+    const status =
+      await window.evaluate(`fetch(${JSON.stringify(api + '/health/ready')}, {
+      headers: { 'content-type': 'application/json' }
+    }).then(response => response.status, error => error.message)`);
+    assert.equal(
+      status,
+      200,
+      'Electron renderer must reach the API through Chromium CORS',
+    );
     await enter(window, 'Email', user.email);
     await enter(window, 'Password', user.password);
     await window.click('Sign in');
   }
-  await waitFor('authenticated conversation sidebar', () =>
-    window.hasText('Conversations'),
-  );
+  try {
+    await waitFor('authenticated conversation sidebar', () =>
+      window.hasText('Conversations'),
+    );
+  } catch (error) {
+    const diagnostic = await window.evaluate(`({
+      route: location.pathname,
+      notices: [...document.querySelectorAll('[role="alert"]')].map((item) => item.textContent),
+    })`);
+    throw new Error(`Sign-in screen state: ${JSON.stringify(diagnostic)}`, {
+      cause: error,
+    });
+  }
 }
 
 async function conversation(window, peer, id) {

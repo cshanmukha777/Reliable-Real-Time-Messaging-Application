@@ -29,6 +29,20 @@ export function trustedFrame(
   );
 }
 
+export function permitsLoopback(
+  enabled: boolean,
+  permission: string,
+  url: string,
+  isMainFrame: boolean,
+) {
+  return (
+    enabled &&
+    isMainFrame &&
+    isRenderer(url) &&
+    (permission === 'loopback-network' || permission === 'local-network-access')
+  );
+}
+
 export function rendererPath(root: string, url: string) {
   if (!isRenderer(url)) return null;
   const pathname = decodeURIComponent(new URL(url).pathname);

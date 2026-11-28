@@ -40,6 +40,7 @@ import {
   isRenderer,
   maxBytes,
   mimeTypes,
+  permitsLoopback,
   rendererOrigin,
   rendererPath,
   scopePattern,
@@ -561,10 +562,35 @@ else {
         `connect-src 'self' blob: ${apiSources}`,
       ].join('; ');
       const desktopSession = session.defaultSession;
+      const evaluation =
+        config.local &&
+        config.origins.some((origin) => origin.startsWith('http:'));
+      const allowLoopback = (
+        owner: Electron.WebContents | null,
+        permission: string,
+        url: string,
+        isMainFrame: boolean,
+      ) =>
+        Boolean(
+          window &&
+          owner === window.webContents &&
+          permitsLoopback(evaluation, permission, url, isMainFrame),
+        );
       desktopSession.setPermissionRequestHandler(
-        (_webContents, _permission, done) => done(false),
+        (owner, permission, done, details) =>
+          done(
+            allowLoopback(
+              owner,
+              permission,
+              details.requestingUrl,
+              details.isMainFrame,
+            ),
+          ),
       );
-      desktopSession.setPermissionCheckHandler(() => false);
+      desktopSession.setPermissionCheckHandler(
+        (owner, permission, origin, details) =>
+          allowLoopback(owner, permission, origin, details.isMainFrame),
+      );
       desktopSession.on('will-download', (event) => event.preventDefault());
       await desktopSession.protocol.handle('https', async (request) => {
         if (!isRenderer(request.url))

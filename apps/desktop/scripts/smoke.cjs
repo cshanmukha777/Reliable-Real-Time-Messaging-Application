@@ -102,17 +102,28 @@ async function launch(profile, verify, requireSignIn = true) {
       evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`);
     const click = async (label, prefix = false) => {
       const value = JSON.stringify(label);
-      await waitFor(label, () =>
+      const point = await waitFor(label, () =>
         evaluate(`(() => {
         const element = [...document.querySelectorAll('button, [role=button]')].find(
           (item) => item.getAttribute('aria-label') === ${value} || item.innerText.trim() === ${value} ||
             (${prefix} && (item.getAttribute('aria-label') ?? '').startsWith(${value}))
         );
-        if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
-        element.click();
-        return true;
+        if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return null;
+        element.scrollIntoView({ block: 'center' });
+        const rect = element.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       })()`),
       );
+      const mouse = { ...point, button: 'left', clickCount: 1 };
+      await call('Input.dispatchMouseEvent', {
+        ...mouse,
+        type: 'mousePressed',
+      });
+      await call('Input.dispatchMouseEvent', {
+        ...mouse,
+        type: 'mouseReleased',
+      });
     };
     const screenshot = async (name) => {
       const image = await call('Page.captureScreenshot', { format: 'png' });
@@ -131,8 +142,10 @@ async function launch(profile, verify, requireSignIn = true) {
       )
         console.error(message.params.entry.text);
     });
+    await call('Page.bringToFront');
     await call('Runtime.enable');
     await call('Log.enable');
+    await call('Network.enable');
     if (requireSignIn)
       await waitFor('sign-in screen', () => hasText('Sign in'));
     else
