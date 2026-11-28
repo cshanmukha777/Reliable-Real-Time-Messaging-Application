@@ -246,6 +246,32 @@ test('switching accounts on one device yields a fresh account scope and credenti
   );
 });
 
+test('sign-out unregisters the device with the active origin and account before revocation', async () => {
+  const { store } = vault();
+  const calls = [];
+  const api = {
+    login: async () => response(),
+    logout: async () => calls.push('session-revoked'),
+  };
+  const manager = new SessionManager(
+    origin,
+    api,
+    store,
+    random,
+    undefined,
+    async (backend, userId, accessToken) => {
+      calls.push({ backend, userId, hasAccessToken: Boolean(accessToken) });
+    },
+  );
+  await manager.restore();
+  await manager.signIn({ email: account.email, password: random() });
+  await manager.signOut();
+  assert.deepEqual(calls, [
+    { backend: origin, userId: account.id, hasAccessToken: true },
+    'session-revoked',
+  ]);
+});
+
 test('background token rotation preserves authenticated routes and retries transient loss', async () => {
   const { store } = vault();
   const first = response();

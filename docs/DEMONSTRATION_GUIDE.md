@@ -18,3 +18,14 @@ Record device, OS version, build type, commit, test accounts by role and observe
 3. Connect a second device to the recipient account. Disconnect one device, verify the account stays online, then disconnect the last one.
 4. Send another message while the recipient is disconnected. Reconnect and confirm replay. Delete a message and remove a member. Observe the tombstone and revoked cache respectively.
 5. Repeat with a queued offline send, an account switch, an app background or foreground transition, and a force-close. Track cursors and the original operation UUID without capturing credentials.
+
+## Stage 8 native notification demonstration (pending device setup)
+
+1. Configure EAS project, APNs/FCM credentials, private API and two test accounts. Install iOS and Android development builds.
+2. Open notification settings. Show the rationale, grant on one device and deny on another. Verify both still exchange realtime messages.
+3. Enable push, send a direct and group message from a second account, inspect a generic alert with no body text, tap and verify the authenticated conversation opens.
+4. Repeat in foreground on the same visible thread, background, terminated, signed-out, expired-session, revoked-membership and changed-backend states. Verify no private data leaks and duplicate taps do not navigate twice.
+5. Disable notifications, sign out, switch accounts, rotate a test token, and verify old device associations are removed. Revoke OS permission and confirm status updates after resume.
+6. Pick/cancel a photo and document, send a real staged attachment, force-close/relaunch during a controlled upload and verify recovery from the existing SQLite outbox.
+
+Record all device and provider evidence using [the Stage 8 matrix](NATIVE_DEVICE_TEST_MATRIX.md). These steps are not claimed completed from bundle exports.

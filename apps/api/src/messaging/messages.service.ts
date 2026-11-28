@@ -105,6 +105,7 @@ export class Messages {
         type: 'message.created',
         conversationId,
         messageId: row.id,
+        senderId: userId,
         messageSequence: row.sequence,
       });
       return this.presentOne(tx, row);

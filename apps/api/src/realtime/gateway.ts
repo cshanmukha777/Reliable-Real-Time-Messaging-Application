@@ -184,6 +184,13 @@ export class RealtimeGateway
       this.clearTyping(id, state.claims.sub, socket.id);
   }
 
+  isViewing(userId: string, conversationId: string) {
+    const target = room(conversationId);
+    for (const state of this.live.values())
+      if (state.claims.sub === userId && state.rooms.has(target)) return true;
+    return false;
+  }
+
   private async authorized(state: Connected) {
     if (!state.socket.connected) return false;
     try {

@@ -21,6 +21,9 @@ const {
 const { createApplication } = require('../dist/application.js');
 const { loadEnvironment } = require('../dist/config/environment.js');
 const { AttachmentStorage } = require('../dist/messaging/storage.js');
+const {
+  Notifications,
+} = require('../dist/notifications/notifications.service.js');
 const { prepareMessaging } = require('../prisma/messaging-indexes.cjs');
 
 test(
@@ -83,6 +86,7 @@ test(
     );
     const app = await createApplication(environment);
     t.after(() => app.close());
+    await app.get(Notifications).onModuleDestroy();
     const uploads = new Map();
     if (endpoint) {
       const s3 = new S3Client({
@@ -176,6 +180,124 @@ test(
         { body, clientMessageId, attachmentIds },
         status,
       );
+
+    await t.test(
+      'push enrollment and durable message dispatch are account-scoped',
+      async () => {
+        const chat = await request('conversations/direct', ada, 'POST', {
+          userId: user(ben),
+        });
+        assert.deepEqual(await request('notifications/preferences', ben), {
+          enabled: false,
+        });
+        await request('notifications/devices', ben, 'PUT', {
+          installationId: '550e8400-e29b-41d4-a716-446655440000',
+          token: 'ExponentPushToken[stage8_device_token]',
+          platform: 'android',
+        });
+        await request('notifications/preferences', ben, 'PUT', {
+          enabled: true,
+        });
+        const messageKey = randomUUID();
+        const message = await send(
+          chat.id,
+          ada,
+          'push integration message',
+          messageKey,
+        );
+        assert.equal(
+          (await send(chat.id, ada, 'push integration message', messageKey)).id,
+          message.id,
+        );
+        const accountEvent = await db.realtimeEvent.findFirstOrThrow({
+          where: {
+            stream: 'ACCOUNT',
+            streamId: user(ben),
+            conversationId: chat.id,
+            messageId: message.id,
+            type: 'message.created',
+          },
+        });
+        assert.equal(accountEvent.senderId, user(ada));
+        assert.equal(
+          await db.pushDispatch.count({
+            where: { eventId: accountEvent.id, recipientId: user(ben) },
+          }),
+          1,
+        );
+        assert.equal(
+          await db.pushDispatch.count({
+            where: { eventId: accountEvent.id, recipientId: user(ada) },
+          }),
+          0,
+        );
+        const pushWorker = app.get(Notifications);
+        const originalFetch = global.fetch;
+        let providerCalls = 0;
+        let submittedPayload;
+        global.fetch = async (url, options) => {
+          assert.equal(url, 'https://exp.host/--/api/v2/push/send');
+          providerCalls++;
+          submittedPayload = JSON.parse(options.body);
+          return new Response(
+            JSON.stringify({ data: { status: 'ok', id: 'ticket-stage8' } }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        };
+        try {
+          await pushWorker.dispatch();
+          await pushWorker.dispatch();
+        } finally {
+          global.fetch = originalFetch;
+        }
+        assert.equal(providerCalls, 1);
+        assert.equal(submittedPayload.body, 'You have a new message.');
+        assert.equal(
+          JSON.stringify(submittedPayload).includes('push integration message'),
+          false,
+        );
+        assert.equal(
+          await db.pushDelivery.count({
+            where: { state: 'ACCEPTED', providerTicket: 'ticket-stage8' },
+          }),
+          1,
+        );
+        await request(
+          `conversations/${chat.id}/notification-preference`,
+          ben,
+          'PUT',
+          { muted: true },
+        );
+        const mutedMessage = await send(chat.id, ada, 'muted message');
+        const mutedEvent = await db.realtimeEvent.findFirstOrThrow({
+          where: {
+            stream: 'ACCOUNT',
+            streamId: user(ben),
+            conversationId: chat.id,
+            messageId: mutedMessage.id,
+            type: 'message.created',
+          },
+        });
+        assert.equal(
+          await db.pushDispatch.count({
+            where: { eventId: mutedEvent.id, recipientId: user(ben) },
+          }),
+          0,
+        );
+        await request(
+          'notifications/devices/550e8400-e29b-41d4-a716-446655440000',
+          ben,
+          'DELETE',
+          undefined,
+          204,
+        );
+        assert.equal(
+          await db.pushDevice.count({ where: { userId: user(ben) } }),
+          0,
+        );
+        await request('notifications/preferences', null, 'GET', undefined, 401);
+      },
+    );
 
     await t.test(
       'outbox survives committed upload and message responses being dropped',

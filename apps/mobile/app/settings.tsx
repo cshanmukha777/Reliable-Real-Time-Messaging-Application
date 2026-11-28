@@ -187,6 +187,7 @@ export default function Settings() {
           ? router.back()
           : router.replace(state.phase === 'authenticated' ? '/' : '/sign-in')
       }
+      onNotifications={() => router.push('/notifications')}
     />
   );
 }

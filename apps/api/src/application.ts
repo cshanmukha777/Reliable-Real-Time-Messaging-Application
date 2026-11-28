@@ -23,7 +23,13 @@ export async function createApplication(environment: ApiEnvironment) {
   app.disable('x-powered-by');
   app.use(requestLogging);
   app.use(
-    ['/v1/auth', '/v1/users', '/v1/conversations', '/v1/sync'],
+    [
+      '/v1/auth',
+      '/v1/users',
+      '/v1/conversations',
+      '/v1/sync',
+      '/v1/notifications',
+    ],
     (_request: Request, response: Response, next: NextFunction) => {
       response.setHeader('Cache-Control', 'no-store');
       next();
@@ -42,7 +48,7 @@ export async function createApplication(environment: ApiEnvironment) {
   if (environment.CORS_ORIGINS.length > 0) {
     app.enableCors({
       origin: environment.CORS_ORIGINS,
-      methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     });
   }
   return app;

@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { getDocumentAsync } from 'expo-document-picker';
 import { launchImageLibraryAsync } from 'expo-image-picker';
+import { Alert } from 'react-native';
 import {
   cacheDirectory,
   createUploadTask,
@@ -16,6 +17,18 @@ import { pickerInput, type PickedFile } from './picker-input';
 
 export async function pickFile(photo: boolean) {
   if (photo) {
+    const continueToPicker = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        'Choose a photo',
+        'ChatApp opens the system photo picker so you can choose only the image you want to share. Your other photos stay private.',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Continue', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+    if (!continueToPicker) return null;
     const result = await launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,

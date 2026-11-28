@@ -6,6 +6,7 @@ type Change = {
   type: Exclude<ReplayEntry['type'], 'filtered'>;
   conversationId: string;
   messageId?: string;
+  senderId?: string;
   messageSequence?: number;
   affectedUserId?: string;
 };
@@ -18,7 +19,7 @@ async function persist(
   change: Change,
 ) {
   const now = new Date();
-  await tx.realtimeEvent.create({
+  const event = await tx.realtimeEvent.create({
     data: {
       stream,
       streamId,
@@ -30,6 +31,41 @@ async function persist(
       publishedAt: null,
     },
   });
+  if (
+    stream === 'ACCOUNT' &&
+    ((change.type === 'message.created' && change.senderId !== streamId) ||
+      (change.type === 'membership.granted' &&
+        change.affectedUserId === streamId))
+  ) {
+    const [preference, conversationPreference] = await Promise.all([
+      tx.notificationPreference.findUnique({
+        where: { id: streamId },
+        select: { enabled: true },
+      }),
+      tx.conversationNotificationPreference.findUnique({
+        where: {
+          userId_conversationId: {
+            userId: streamId,
+            conversationId: change.conversationId,
+          },
+        },
+        select: { muted: true },
+      }),
+    ]);
+    if (preference?.enabled === true && !conversationPreference?.muted) {
+      await tx.pushDispatch.create({
+        data: {
+          eventId: event.id,
+          recipientId: streamId,
+          conversationId: change.conversationId,
+          messageId: change.messageId ?? null,
+          state: 'PENDING',
+          availableAt: now,
+          attempts: 0,
+        },
+      });
+    }
+  }
   if (sequence > retainedEvents) {
     await tx.realtimeEvent.deleteMany({
       where: { stream, streamId, sequence: { lte: sequence - retainedEvents } },

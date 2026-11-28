@@ -29,6 +29,7 @@ const envSchema = z.object({
     .pipe(z.number().int().min(1).max(65535))
     .default(3000),
   NODE_ENV: environmentSchema.default('development'),
+  EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   CORS_ORIGINS: z.string().default(''),
   S3_ENDPOINT: z.url().optional(),
   S3_PUBLIC_ENDPOINT: z.url().optional(),
@@ -51,7 +52,9 @@ export function loadEnvironment(values: NodeJS.ProcessEnv) {
   const result = envSchema.safeParse(
     Object.fromEntries(
       Object.entries(values).filter(
-        ([key, value]) => !key.startsWith('S3_') || value !== '',
+        ([key, value]) =>
+          (!key.startsWith('S3_') && key !== 'EXPO_ACCESS_TOKEN') ||
+          value !== '',
       ),
     ),
   );

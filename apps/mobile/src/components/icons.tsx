@@ -1,4 +1,5 @@
 import {
+  Bell,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
@@ -31,6 +32,7 @@ import { View } from 'react-native';
 import { useTheme } from '../design/theme';
 
 const glyphs = {
+  Bell,
   ArrowLeft,
   ArrowRight,
   ArrowUp,

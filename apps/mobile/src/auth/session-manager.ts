@@ -65,6 +65,9 @@ export class SessionManager {
   private readonly offlineProfile:
     | ((userId: string) => Promise<Account | null>)
     | undefined;
+  private readonly beforeSignOut:
+    | ((origin: string, userId: string, accessToken: string) => Promise<void>)
+    | undefined;
 
   constructor(
     origin: string,
@@ -72,12 +75,18 @@ export class SessionManager {
     storage: CredentialStorage,
     operationId: () => string,
     offlineProfile?: (userId: string) => Promise<Account | null>,
+    beforeSignOut?: (
+      origin: string,
+      userId: string,
+      accessToken: string,
+    ) => Promise<void>,
   ) {
     this.origin = origin;
     this.api = api;
     this.storage = storage;
     this.operationId = operationId;
     this.offlineProfile = offlineProfile;
+    this.beforeSignOut = beforeSignOut;
   }
 
   snapshot = () => this.state;
@@ -366,6 +375,14 @@ export class SessionManager {
   }
 
   private async closeSession(all: boolean) {
+    const userId = this.saved?.userId;
+    if (this.beforeSignOut && userId) {
+      await this.authorized(
+        (access) =>
+          this.beforeSignOut?.(this.origin, userId, access) ??
+          Promise.resolve(),
+      ).catch(() => undefined);
+    }
     if (all) await this.authorized((access) => this.api.logoutAll(access));
     this.closing = true;
     this.logoutRequired = true;

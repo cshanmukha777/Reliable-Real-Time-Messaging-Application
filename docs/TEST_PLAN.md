@@ -18,3 +18,7 @@ For a local full stack, start the Compose services described in [Stage 5 impleme
 ## Stage 7 checks
 
 Use `npm test` for SQLite v3, cursor rollback, draft process kill, replay overlap, duplicate projection and foreground/read eligibility. Use `npm run test:db` with the documented replica set and object store for authenticated WebSocket and REST tests. These cover relay lease recovery, presence, typing, access loss, scoped replay, receipt progression and legacy regression. Use the native gate in [test evidence](TEST_EVIDENCE.md#stage-7-verification) for foreground/background, force-close, account switch, permissions and two-device rendering.
+
+## Stage 8 checks
+
+`npm test` adds push eligibility/opaque-payload policy tests, strict Expo token and route schemas, and notification preference JSON codec tests. `npm run build:api`, `npm run typecheck`, `npm run doctor -w @chatapp/mobile`, `npm run router:check -w @chatapp/mobile`, Expo catalog validation, and `npm run export:android`/`export:ios` verify code/catalog/bundling only. `npm run test:db` remains required for Prisma schema and transactional dispatch/device endpoint behavior against the real replica set. Physical-device permission grant/denial, APNs/FCM delivery, notification tap states, attachment pickers, force-close staging, VoiceOver/TalkBack, performance, staging, and restore are a separate pending matrix in [native device tests](NATIVE_DEVICE_TEST_MATRIX.md).

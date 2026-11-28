@@ -80,3 +80,23 @@ Captured using Chromium 143 on Linux with a harness around the built API, real S
 ### Dependency review
 
 The runtime audit still reports the Prisma CLI `deepmerge-ts` advisory and Expo fingerprint `minimatch` advisory listed above. Socket.IO and its new dependency paths did not add a reported advisory in the npm run. The full development report also includes the ESLint TypeScript tooling's copy of `minimatch` under the same moderate advisory. An SDK-compatible patch or a tested override belongs in the Stage 8 dependency review. The checked-in gate reports the originating advisories and fails on an unreviewed high or critical runtime finding.
+
+## Stage 8 native mobile
+
+| Command                                                                         | Result                                                                                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `npm run prisma:generate`, Prisma schema validation                             | Passed; Prisma 6.19.3 generated and validated the Stage 8 schema                                             |
+| `npm run build:api`                                                             | Passed on final backend implementation                                                                       |
+| `npm run typecheck`                                                             | Passed on final source state                                                                                 |
+| `npm test`                                                                      | 63 passed, 0 failed                                                                                          |
+| `npm run test:api`                                                              | 3 passed, 0 failed                                                                                           |
+| `npm run lint`, `npm run format:check`                                          | Passed                                                                                                       |
+| `EXPO_OFFLINE=1 npm run dependencies:check -w @chatapp/mobile`                  | Reported dependencies up to date; Expo warns offline validation is unreliable                                |
+| `EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK=1 npm run doctor -w @chatapp/mobile` | 19/19 checks passed; SDK dependency-version check was intentionally skipped by existing CI setting           |
+| `npm run router:check -w @chatapp/mobile`                                       | Expo Router configuration and entry routes present                                                           |
+| Android and iOS `expo export`                                                   | Both final JS bundles exported; not native installed-app proof                                               |
+| `npm run check:security`                                                        | Passed current templates, tracked-path, Android bundle and iOS bundle checks                                 |
+| MongoDB integration                                                             | Not run: Docker/MongoDB and `CHATAPP_TEST_DATABASE_URL` unavailable locally; GitHub replica-set job required |
+| Native device, live push provider, screenshot, staging, restore, performance    | Pending: no Xcode, Android SDK/emulator, EAS project ID, provider or staging credentials                     |
+
+No Stage 8 screenshots are included because no native device/simulator or configured push provider was available. Capture actual evidence after deploying an isolated test API and installing development builds; do not substitute Stage 3/5/7 images.
