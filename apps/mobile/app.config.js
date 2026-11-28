@@ -4,6 +4,7 @@ module.exports = ({ config }) => {
     ...config,
     plugins: [
       ...config.plugins,
+      ['expo-notifications', { defaultChannel: 'messages' }],
       [
         'expo-build-properties',
         { android: { usesCleartextTraffic: allowLocalHttp } },
@@ -15,6 +16,12 @@ module.exports = ({ config }) => {
         ...config.ios.infoPlist,
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: allowLocalHttp },
       },
+    },
+    extra: {
+      ...config.extra,
+      ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID && {
+        eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID },
+      }),
     },
   };
 };
