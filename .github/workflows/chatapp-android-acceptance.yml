@@ -33,6 +33,9 @@ jobs:
           test -x "$sdk/emulator/emulator" || "$sdkmanager" --sdk_root="$sdk" emulator
           "$sdkmanager" --sdk_root="$sdk" "$img"
           echo no | "$cmd/avdmanager" create avd --force --name ChatAppAcceptance --package "$img"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon0 libx11-xcb1 libxcb-cursor0 libfontconfig1
+          ldd "$sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64" | grep 'not found' || true
           log="$RUNNER_TEMP/chatapp-emulator.log"
           trap 'code=$?; if [ "$code" -ne 0 ]; then tail -120 "$log" 2>/dev/null || true; adb devices -l || true; fi; exit "$code"' EXIT
           emulator -version
