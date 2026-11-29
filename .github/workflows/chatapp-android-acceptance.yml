@@ -1,0 +1,156 @@
+name: ChatApp Android hosted acceptance
+on:
+  push:
+    branches: [test/chatapp-android-acceptance]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CHATAPP_API_ORIGIN: https://chatapp-capstone-demo-api.onrender.com
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 46231245879
+          github-token: ${{ github.token }}
+          name: ChatApp-android-evaluation-apk
+          path: apk
+      - name: Verify identical APK and boot Android
+        run: |
+          set -euo pipefail
+          (cd apk && sha256sum -c SHA256SUMS.txt)
+          sudo chmod 666 /dev/kvm
+          img="system-images;android-35;google_apis;x86_64"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(find -L "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$sdkmanager"
+          cmd="$(dirname "$sdkmanager")"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$cmd:$PATH"
+          printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
+          test -x "$sdk/emulator/emulator" || "$sdkmanager" --sdk_root="$sdk" emulator
+          "$sdkmanager" --sdk_root="$sdk" "$img"
+          echo no | "$cmd/avdmanager" create avd --force --name ChatAppAcceptance --package "$img"
+          emulator -avd ChatAppAcceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/chatapp-emulator.log" 2>&1 &
+          adb wait-for-device
+          for attempt in $(seq 1 75); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb install apk/ChatApp-0.2.0-android.apk
+      - name: Verify hosted sign-in and two-way delivery with synthetic accounts
+        run: |
+          python3 - <<'PY'
+          import json, os, re, secrets, subprocess, time, urllib.error, urllib.request, uuid
+          import xml.etree.ElementTree as ET
+
+          origin = os.environ['CHATAPP_API_ORIGIN']
+          assert origin == 'https://chatapp-capstone-demo-api.onrender.com'
+          tag = secrets.token_hex(4)
+          email = 'android-qa-' + tag + '@example.test'
+          password = 'Aa1' + secrets.token_hex(17)
+          peer_name = 'PeerQA' + tag
+          sessions = []
+
+          def api(path, method='GET', body=None, token=None, expected=200):
+              headers = {'Content-Type': 'application/json', 'Origin': 'https://chatapp.invalid'}
+              if token:
+                  headers['Authorization'] = 'Bearer ' + token
+              req = urllib.request.Request(origin + '/v1/' + path, None if body is None else json.dumps(body).encode(), headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=55) as response:
+                      if response.status != expected:
+                          raise RuntimeError('Unexpected HTTP status: ' + str(response.status))
+                      data = response.read()
+                      return json.loads(data) if data else None
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError(method + ' ' + path.split('?')[0] + ' HTTP ' + str(exc.code)) from None
+
+          def adb(*args):
+              try:
+                  return subprocess.run(['adb', *args], check=True, capture_output=True, text=True, timeout=18).stdout
+              except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                  raise RuntimeError('Android UI command failed') from None
+
+          def find(label, predicate):
+              end = time.monotonic() + 65
+              while time.monotonic() < end:
+                  try:
+                      adb('shell', 'uiautomator', 'dump', '/sdcard/chatapp-test.xml')
+                      xml = ET.fromstring(adb('shell', 'cat', '/sdcard/chatapp-test.xml'))
+                      found = next((n.attrib for n in xml.iter('node') if predicate(n.attrib)), None)
+                      if found is not None:
+                          return found
+                  except (ET.ParseError, RuntimeError):
+                      pass
+                  time.sleep(2)
+              raise RuntimeError('Did not observe ' + label)
+
+          def tap(node):
+              l,t,r,b = map(int, re.findall(r'-?\d+', node['bounds']))
+              assert r > l and b > t
+              adb('shell', 'input', 'tap', str((l+r)//2), str((t+b)//2))
+
+          def field(label, value):
+              tap(find(label, lambda n: n.get('class') == 'android.widget.EditText' and n.get('content-desc') == label))
+              adb('shell', 'input', 'text', value)
+
+          def button(label):
+              tap(find(label, lambda n: n.get('content-desc') == label and n.get('clickable') == 'true' and n.get('enabled') == 'true'))
+
+          def visible(label):
+              find('expected message bubble', lambda n: label in n.get('text', '') or label in n.get('content-desc', ''))
+
+          def message(text):
+              return {'body': text, 'clientMessageId': str(uuid.uuid4()), 'attachmentIds': []}
+
+          try:
+              for attempt in range(3):
+                  try:
+                      assert api('health/ready')['database'] == 'available'
+                      break
+                  except (RuntimeError, TimeoutError, urllib.error.URLError):
+                      if attempt == 2:
+                          raise
+                      time.sleep(5)
+              for addr, pwd, name in [(email, password, 'AndroidQA' + tag), ('android-peer-' + tag + '@example.test', 'Aa1' + secrets.token_hex(17), peer_name)]:
+                  sessions.append(api('auth/register', 'POST', {'email': addr, 'password': pwd, 'displayName': name}, expected=201))
+              mobile, peer = sessions
+              peer_token = peer['accessToken']
+              conv = api('conversations/direct', 'POST', {'userId': mobile['user']['id']}, peer_token)['id']
+              route = f'conversations/{conv}/messages'
+              initial = 'AndroidInitial' + tag
+              api(route, 'POST', message(initial), peer_token)
+              adb('shell', 'am', 'start', '-W', '-n', 'com.cshanmukha777.chatapp/.MainActivity')
+              field('Email', email)
+              field('Password', password)
+              adb('shell', 'input', 'keyevent', '4')
+              button('Sign in')
+              tap(find('hosted inbox conversation', lambda n: n.get('clickable') == 'true' and peer_name in n.get('content-desc', '')))
+              visible(initial)
+              print('PASS: signed APK installed, signed in, and loaded hosted message history', flush=True)
+              outbound = 'AndroidOutgoing' + tag
+              field('Message', outbound)
+              button('Send message')
+              hits = []
+              for _ in range(12):
+                  hits = [m for m in api(route, token=peer_token)['items'] if m.get('body') == outbound]
+                  if hits:
+                      break
+                  time.sleep(2)
+              assert len(hits) == 1, 'Peer did not receive exactly one Android message'
+              inbound = 'AndroidIncoming' + tag
+              api(route, 'POST', message(inbound), peer_token)
+              visible(inbound)
+              print('PASS: two-way hosted text delivery with the exact Android APK', flush=True)
+          finally:
+              for account in sessions:
+                  try:
+                      api('auth/logout', 'POST', {'refreshToken': account['refreshToken']}, expected=204)
+                  except Exception:
+                      pass
+          PY
