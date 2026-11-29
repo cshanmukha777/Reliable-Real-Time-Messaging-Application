@@ -51,7 +51,24 @@ jobs:
             .replace(target, 'const api = ' + JSON.stringify(origin + '/v1') + ';')
             .replaceAll('@example.com', '@example.test')
             .replace('AbortSignal.timeout(5000)', 'AbortSignal.timeout(35000)')
-            .replace('Local peer POST', 'Hosted peer POST');
+            .replace('Local peer POST', 'Hosted peer POST')
+            .replace("      await enter(window, 'Message', queued);", [
+              "      await window.call('Network.setBlockedURLs', { urls: [" + JSON.stringify(origin + '/*') + "] });",
+              "      await waitFor('Chromium offline state', () => window.evaluate('navigator.onLine === false'));",
+              "      await enter(window, 'Message', queued);",
+            ].join('\n'))
+            .replace("      await window.click(send);", [
+              "      await window.click(send);",
+              "      let statusObserved = false;",
+              "      try {",
+            ].join('\n'))
+            .replace("      await enter(window, 'Message', draft);", [
+              "        statusObserved = true;",
+              "      } finally {",
+              "        if (!statusObserved) console.log('Offline UI diagnostic:', await window.evaluate('JSON.stringify({ online: navigator.onLine, text: document.body.innerText.slice(-900), labels: [...document.querySelectorAll(\"[aria-label]\")].map(el=>el.getAttribute(\"aria-label\")).slice(-28) })'));",
+              "      }",
+              "      await enter(window, 'Message', draft);",
+            ].join('\n'));
           fs.writeFileSync(file, output);
           NODE
       - name: Verify live text, offline outbox, draft persistence and one delivery after relaunch
