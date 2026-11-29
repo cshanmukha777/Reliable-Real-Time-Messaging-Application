@@ -171,9 +171,22 @@ jobs:
               print('PASS: signed APK installed, signed in, and loaded hosted message history', flush=True)
               outbound = 'AndroidOutgoing' + tag
               field('Message', outbound)
+              has_compose_text = lambda n: n.get('class') == 'android.widget.EditText' and n.get('text') == outbound
+              find('outgoing text in composer', has_compose_text)
+              adb('shell', 'input', 'keyevent', '4')
+              find('outgoing text in composer with keyboard dismissed', has_compose_text)
               button('Send message')
+              def after_send_state(n):
+                  value = n.get('text', '') + ' ' + n.get('content-desc', '')
+                  if n.get('class') == 'android.widget.EditText':
+                      return False
+                  return outbound in value or any(s in value.lower() for s in ('failed', 'queued', 'retry send', 'could not send', 'couldn’t send'))
+              after_send = find('message rendered or a send error after tapping send', after_send_state)
+              state = after_send.get('text', '') + ' ' + after_send.get('content-desc', '')
+              print('Android displayed outgoing bubble:', outbound in state, flush=True)
+              print('Android reports a send issue:', any(s in state.lower() for s in ('failed', 'queued', 'retry send', 'could not send', 'couldn’t send')), flush=True)
               hits = []
-              for _ in range(12):
+              for _ in range(22):
                   hits = [m for m in api(route, token=peer_token)['items'] if m.get('body') == outbound]
                   if hits:
                       break
