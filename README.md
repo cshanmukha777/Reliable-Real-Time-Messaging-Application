@@ -207,10 +207,12 @@ npm run start -w @chatapp/desktop
 
 GitHub Actions built **ChatApp 0.2.0** evaluation installers on [`666ac99`](https://github.com/cshanmukha777/Reliable-Real-Time-Messaging-Application/commit/666ac9906b03198509e355c7d4bcdf8a7a9ad7d6). Both target the hosted capstone demo. GitHub sign-in is required for downloading Actions artifacts. The workflow retains them for 14 days. If a link has expired, check the [latest successful desktop workflow run](https://github.com/cshanmukha777/Reliable-Real-Time-Messaging-Application/actions/workflows/stage-10-desktop.yml?query=branch%3Amain+is%3Asuccess) or rebuild locally.
 
-| Target              | Evaluation artifact                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| macOS Apple Silicon | [arm64 DMG and verification files](https://github.com/cshanmukha777/Reliable-Real-Time-Messaging-Application/actions/runs/46226449779/artifacts/15295728153) |
-| macOS Intel         | [x64 DMG and verification files](https://github.com/cshanmukha777/Reliable-Real-Time-Messaging-Application/actions/runs/46226449779/artifacts/15296372098)   |
+Open the [desktop run’s Artifacts section](https://github.com/cshanmukha777/Reliable-Real-Time-Messaging-Application/actions/runs/46226449779#artifacts) and choose the archive for your Mac.
+
+| Target              | Artifact name                    |
+| ------------------- | -------------------------------- |
+| macOS Apple Silicon | `chatapp-macos-arm64-cloud-demo` |
+| macOS Intel         | `chatapp-macos-x64-cloud-demo`   |
 
 Extract the archive and run `shasum -a 256 -c SHA256SUMS.txt` beside the DMG. Mount it and copy **Reliable Real-Time Messaging.app** to Applications. These evaluation builds use ad hoc signing and are unnotarized. There are no published [GitHub Releases](https://github.com/cshanmukha777/Reliable-Real-Time-Messaging-Application/releases), universal DMGs, or mobile installers. See the [release guide](docs/RELEASE_GUIDE.md) for local rebuilding and signing.
 
