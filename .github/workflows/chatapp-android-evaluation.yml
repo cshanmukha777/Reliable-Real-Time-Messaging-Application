@@ -1,0 +1,93 @@
+name: ChatApp Android evaluation APK
+
+on:
+  push:
+    branches: [build/chatapp-android-apk]
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    env:
+      CI: 'true'
+      EXPO_PUBLIC_API_BASE_URL: https://chatapp-capstone-demo-api.onrender.com
+      EXPO_PUBLIC_ALLOW_LOCAL_HTTP: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install workspace dependencies and build contracts
+        run: |
+          npm install --global npm@11.19.1
+          npm ci --include=dev
+          npm run build:contracts
+      - name: Generate native Android project
+        working-directory: apps/mobile
+        run: npx --no-install expo prebuild --platform android --no-install
+      - name: Build the standalone release APK
+        working-directory: apps/mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -PreactNativeArchitectures=arm64-v8a,x86_64 :app:assembleRelease
+      - name: Verify APK, package, signature, and bundled application
+        run: |
+          set -euo pipefail
+          mkdir -p android-deliverable
+          apk="android-deliverable/ChatApp-0.2.0-android.apk"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          unzip -tq "$apk"
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools_dir/apksigner" verify --verbose --print-certs "$apk"
+          "$tools_dir/aapt" dump badging "$apk" > "$RUNNER_TEMP/chatapp-badging.txt"
+          grep -E "^(package|sdkVersion|targetSdkVersion|launchable-activity|native-code)" "$RUNNER_TEMP/chatapp-badging.txt"
+          grep -q "^package: name='com.cshanmukha777.chatapp'" "$RUNNER_TEMP/chatapp-badging.txt"
+          grep -q "^launchable-activity:" "$RUNNER_TEMP/chatapp-badging.txt"
+          ! grep -q "^application-debuggable" "$RUNNER_TEMP/chatapp-badging.txt"
+          unzip -p "$apk" assets/index.android.bundle > "$RUNNER_TEMP/chatapp-android.bundle"
+          test -s "$RUNNER_TEMP/chatapp-android.bundle"
+          LC_ALL=C grep -aqF "$EXPO_PUBLIC_API_BASE_URL" "$RUNNER_TEMP/chatapp-android.bundle"
+          test "$(stat -c %s "$apk")" -lt 104857600
+          (cd android-deliverable && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ChatApp-android-evaluation-apk
+          path: android-deliverable/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Smoke-test the APK in an Android emulator
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "$image"
+          echo no | avdmanager create avd --force --name ChatAppTest --package "$image"
+          emulator -avd ChatAppTest -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/chatapp-emulator.log" 2>&1 &
+          adb wait-for-device
+          for attempt in $(seq 1 75); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          apk="android-deliverable/ChatApp-0.2.0-android.apk"
+          adb install "$apk"
+          adb shell input keyevent 82
+          adb shell am start -W -n com.cshanmukha777.chatapp/.MainActivity
+          for attempt in $(seq 1 18); do
+            adb shell uiautomator dump >/dev/null 2>&1 || true
+            adb shell cat /sdcard/window.xml > "$RUNNER_TEMP/chatapp-window.xml" || true
+            grep -qiE 'Sign in|Create account' "$RUNNER_TEMP/chatapp-window.xml" && exit 0
+            sleep 2
+          done
+          adb logcat -d -s AndroidRuntime ReactNativeJS | tail -100
+          exit 1
