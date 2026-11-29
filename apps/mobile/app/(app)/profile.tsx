@@ -1,5 +1,6 @@
+import { confirmAction } from '../../src/messaging/desktop-window';
 import { useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { displayNameSchema } from '@chatapp/contracts';
 import { Avatar } from '../../src/chat/avatar';
@@ -51,29 +52,27 @@ export default function Profile() {
 
   function signOut(all: boolean) {
     if (operation.current) return;
-    Alert.alert(all ? 'Sign out on every device?' : 'Sign out?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: () => {
-          operation.current = true;
-          setBusy(true);
-          void manager
-            .signOut(all)
-            .catch(() =>
-              setNotice({
-                text: 'Couldn’t complete sign-out. Try again.',
-                failed: true,
-              }),
-            )
-            .finally(() => {
-              operation.current = false;
-              setBusy(false);
-            });
-        },
+    confirmAction(
+      all ? 'Sign out on every device?' : 'Sign out?',
+      undefined,
+      'Sign out',
+      () => {
+        operation.current = true;
+        setBusy(true);
+        void manager
+          .signOut(all)
+          .catch(() =>
+            setNotice({
+              text: 'Couldn’t complete sign-out. Try again.',
+              failed: true,
+            }),
+          )
+          .finally(() => {
+            operation.current = false;
+            setBusy(false);
+          });
       },
-    ]);
+    );
   }
 
   return (

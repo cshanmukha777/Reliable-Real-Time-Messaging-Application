@@ -23,3 +23,6 @@ coverage/
 # Generated platform declarations and build caches
 expo-env.d.ts
 .metro-cache/
+
+# Local Electron packaging output
+apps/desktop/release/

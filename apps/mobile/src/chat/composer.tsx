@@ -70,6 +70,7 @@ export function MessageComposer({
           disabled={disabled || sending}
         />
         <TextInput
+          nativeID="chatapp-message-composer"
           accessibilityLabel="Message"
           value={value}
           onChangeText={onChange}

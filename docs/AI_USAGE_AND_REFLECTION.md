@@ -30,3 +30,9 @@ Codex assisted with code and test changes for the push dispatch path, notificati
 ## Stage 9
 
 Codex inspected the merged implementation and the course rubric, traced notification payloads across API and mobile, changed app and server code, added regression tests, ran verification commands, and prepared the evidence and pull request. The version-field fix was prompted by comparing the real dispatch payload with the strict mobile parser. Receipt and session regressions were checked with real MongoDB and controlled provider responses. Student-authored observations, independent verification and personal learning should be recorded by the student after repeating the device demonstration.
+
+## Stage 10 desktop
+
+Codex checked the Stage 9 merge and course rubric, inspected the web placeholder and platform APIs, implemented and reviewed the desktop shell and adapters, and exercised the shared messaging regression tests. The Electron renderer is isolated from privileged OS functions. Platform-specific storage avoids copying business logic into IPC handlers. The original Expo SQLite migration and outbox code are shared because losing an acknowledgment must still retry the exact same message identity. Socket hints reduce latency, and the durable replay endpoint supplies the ordered records needed after a gap.
+
+The original TypeScript projection callback used a parameter property. The repository runs its shared tests with Node’s type-stripping mode, which cannot transform that syntax. An explicit field fixed the test failure. Electron execution could not clear the workspace’s Unix socket restriction, so release and GUI tests were positioned on target runners and local build evidence was recorded on its own terms. For the prior notification payload mismatch and how it was verified, see the Stage 9 account above. Final visual and physical-device acceptance requires observed behavior on the target systems.

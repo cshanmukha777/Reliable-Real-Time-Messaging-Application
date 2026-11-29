@@ -1,6 +1,16 @@
 # ChatApp
 
-ChatApp is a university capstone for reliable messaging on iOS and Android. The workspace contains an Expo Router messaging design and developer preview, persistent native settings, real native authentication and direct and group messaging, a NestJS API, shared TypeScript contracts, and a local MongoDB replica set.
+ChatApp is a university capstone for reliable messaging on iOS, Android, and desktop. The workspace contains an Expo Router messaging design and developer preview, persistent native settings, real native authentication and direct and group messaging, a NestJS API, shared TypeScript contracts, and a local MongoDB replica set.
+
+ChatApp addresses messages and attachments that can hang or fail on unreliable networks. The app shows the current send state, persists drafts and queued work, and retries with a stable message identity. Live updates coexist with durable replay after disconnects.
+
+```mermaid
+flowchart LR
+  Mobile["Expo on iOS and Android"] -->|"REST and Socket.IO"| API["NestJS"]
+  Desktop["Expo renderer in Electron"] -->|"REST and Socket.IO"| API
+  API --> DB["MongoDB replica set"]
+  API --> Files["Private object storage"]
+```
 
 ## Quick start
 
@@ -38,5 +48,35 @@ In another terminal, after setting the mobile API address, run `npm run dev:mobi
 - [Baseline audit](docs/PROJECT_AUDIT.md), [feature matrix](docs/FEATURE_MATRIX.md), and [quality gates](docs/QUALITY_GATES.md)
 
 The [legacy Supabase SQL](supabase/schema.sql) remains available for migration review.
+
+## Desktop application
+
+The Electron application uses the same API and message lifecycle as the mobile clients. It adds a conversation sidebar, native menu and tray, keyboard commands, system file dialogs, and optional local notifications.
+
+```bash
+export EXPO_PUBLIC_API_BASE_URL=https://api.example.com
+npm run build -w @chatapp/desktop
+npm run start -w @chatapp/desktop
+```
+
+Set the API origin to your deployed endpoint. The example origin loads the UI for inspection. For an actual loopback deployment, follow the [desktop setup](docs/USER_GUIDE.md). Configure the API and private bucket first.
+
+| Area                                                             | Location             |
+| ---------------------------------------------------------------- | -------------------- |
+| Expo Router screens, mobile adapters and desktop renderer        | `apps/mobile`        |
+| NestJS REST and Socket.IO API, Prisma, private object storage    | `apps/api`           |
+| Electron main process, preload, desktop CI and packaging scripts | `apps/desktop`       |
+| Shared API schemas and TypeScript contracts                      | `packages/contracts` |
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run test:api
+npm run test:db
+npm run test -w @chatapp/desktop
+```
+
+Run real-service tests with the [replica-set and private storage setup](docs/LOCAL_DEVELOPMENT.md). See the [desktop architecture diagrams](docs/DESKTOP_ARCHITECTURE.md), [IPC contracts](docs/IPC_CONTRACTS.md), [security review](docs/DESKTOP_SECURITY.md), [test evidence](docs/TEST_EVIDENCE.md#stage-10), [desktop demo](docs/DEMONSTRATION_GUIDE.md#desktop-evaluation), and [final project report](docs/FINAL_PROJECT_REPORT.md). The [release guide](docs/RELEASE_GUIDE.md) covers the architecture-specific DMG, checksum, installation and signing checks. See the [desktop screenshot and capture notes](docs/screenshots/stage-10). The Linux Electron CI job also captures its SQLite settings probe. Existing mobile design screenshots are linked above.
 
 MIT. See [LICENSE](LICENSE).

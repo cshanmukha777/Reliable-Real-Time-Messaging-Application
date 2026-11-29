@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { desktopBuild } from '../desktop';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -124,6 +125,13 @@ export function AuthForm({ mode }: { mode: 'register' | 'login' }) {
             secureTextEntry={!visible}
             editable={!busy}
             autoComplete={creating ? 'new-password' : 'current-password'}
+            {...(desktopBuild &&
+              !creating && {
+                returnKeyType: 'go' as const,
+                onSubmitEditing: () => {
+                  void submit();
+                },
+              })}
             maxLength={128}
             {...issue(!passwordCheck.success, 'Use 12–128 characters.')}
           />
@@ -135,6 +143,12 @@ export function AuthForm({ mode }: { mode: 'register' | 'login' }) {
               secureTextEntry={!visible}
               editable={!busy}
               autoComplete="new-password"
+              {...(desktopBuild && {
+                returnKeyType: 'go' as const,
+                onSubmitEditing: () => {
+                  void submit();
+                },
+              })}
               maxLength={128}
               {...issue(
                 password !== confirmation || !confirmation,

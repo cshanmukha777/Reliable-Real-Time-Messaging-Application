@@ -12,7 +12,7 @@ import { createStaging } from './staging';
 
 export function accountFiles(digest: string) {
   if (!documentDirectory) throw new Error('Attachment staging is unavailable.');
-  return createStaging(
+  const stage = createStaging(
     `${documentDirectory}chatapp-outbox/${digest}/`,
     {
       initialize: (root) => makeDirectoryAsync(root, { intermediates: true }),
@@ -33,4 +33,9 @@ export function accountFiles(digest: string) {
     },
     randomUUID,
   );
+  // Both platforms expose the same preview interface.
+  return {
+    ...stage,
+    preview: async (id: string, ...[]: [string]) => stage.path(id),
+  };
 }

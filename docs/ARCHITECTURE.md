@@ -76,3 +76,7 @@ Expo Router protects the authenticated stack. A notification carries a strict ve
 Inbox and conversation history use FlatList. The inverted history puts the latest item at offset zero, appends older pages away from the composer, and uses native viewability to supply read-ack candidates. Session scope, focus, foreground state, and SQLite authorization checks still decide whether to acknowledge. Outbox operations remain transactional SQLite records with immutable client IDs. AsyncStorage retains a versioned installation UUID and small notification preferences.
 
 Push registration is tied to an authenticated session ID. Dispatch ignores expired and revoked sessions and checks the recipient’s membership, mute state and current conversation. A delayed invalid-token receipt only disables the same token version. Legacy registrations without session binding remain ineligible until the client re-registers on foreground. Apply the additive Prisma fields before deploying the Stage 9 API. Provider receipt handling and push suppression cannot retract a notification already accepted by the OS.
+
+## Desktop client
+
+The Electron client uses the same Expo routing, REST resources, Socket.IO notifications, SQLite outbox and durable replay logic as mobile. The desktop renderer has a conversation sidebar and platform adapters for credentials, attachments and OS notifications. See [desktop architecture](DESKTOP_ARCHITECTURE.md) for process boundaries and [IPC contracts](IPC_CONTRACTS.md) for validated operations.

@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import type { Account } from '@chatapp/contracts';
+import type { Account, RealtimeMessage } from '@chatapp/contracts';
 import { accountScopeKey, type AccountScope } from '../auth/account-scope';
 import {
   accountStorageDigest,
@@ -26,6 +26,7 @@ import { OfflineStore } from './store';
 import { OutboxWorker } from './worker';
 import { RealtimeClient } from '../realtime/client';
 import { RealtimeProjection } from '../realtime/projection';
+import { desktopBuild } from '../desktop';
 
 type Services = {
   store: OfflineStore;
@@ -36,6 +37,7 @@ type Services = {
   clean: () => Promise<void>;
   progress: (operation: string) => number | undefined;
   storageError: string;
+  onIncoming: (listener: (message: RealtimeMessage) => void) => () => void;
 };
 
 const Context = createContext<Services | null>(null);
@@ -78,13 +80,15 @@ function AccountData({
 
   useEffect(() => {
     let current = true;
-    let foreground = AppState.currentState === 'active';
+    let foreground = desktopBuild || AppState.currentState === 'active';
     let unsubscribe: (() => void) | undefined;
     let owned: Omit<Services, 'storageError'> | undefined;
+    let initializing = 'account scope';
     async function start() {
       const scope = scopeRef.current;
       const digest = await accountStorageDigest(scope);
       const files = accountFiles(digest);
+      initializing = 'SQLite migration';
       const db = await openAccountStorage(scope);
       if (!current) {
         await db.close();
@@ -137,10 +141,19 @@ function AccountData({
           store.notify();
         },
       });
+      initializing = 'realtime client';
+      const incoming = new Set<(message: RealtimeMessage) => void>();
       const realtime = new RealtimeClient(
         manager,
         api,
-        new RealtimeProjection(store),
+        new RealtimeProjection(
+          store,
+          desktopBuild
+            ? (message) => {
+                for (const listener of incoming) listener(message);
+              }
+            : undefined,
+        ),
         eligible,
         () => store.notify(),
       );
@@ -152,7 +165,14 @@ function AccountData({
         worker,
         clean,
         progress: (id) => bars.get(id),
+        onIncoming: (listener) => {
+          incoming.add(listener);
+          return () => {
+            incoming.delete(listener);
+          };
+        },
       };
+      initializing = 'outbox resume';
       await store.resumeAuth(Date.now());
       if (!current) return;
       setServices(owned);
@@ -176,7 +196,7 @@ function AccountData({
     }
 
     const events = AppState.addEventListener('change', (state) => {
-      foreground = state === 'active';
+      foreground = desktopBuild || state === 'active';
       if (foreground) {
         owned?.worker.start();
         owned?.realtime.start();
@@ -186,7 +206,20 @@ function AccountData({
         void owned.drafts.flushAll().catch(() => undefined);
       }
     });
-    void start().catch(() => {
+    void start().catch((error: unknown) => {
+      if (
+        desktopBuild &&
+        process.env.EXPO_PUBLIC_DESKTOP_TEST_DIAGNOSTICS === '1'
+      ) {
+        console.error(
+          'Desktop account setup',
+          initializing,
+          error instanceof Error ? error.message : 'Unknown error',
+          error instanceof Error && error.cause instanceof Error
+            ? error.cause.message
+            : '',
+        );
+      }
       if (current) setInitializationFailed(true);
     });
     return () => {

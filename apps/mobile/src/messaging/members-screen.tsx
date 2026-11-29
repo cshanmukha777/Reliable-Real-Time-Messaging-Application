@@ -1,6 +1,7 @@
+import { confirmAction } from './desktop-window';
 import { useCallback, useState, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import type { Conversation, Member, Person } from '@chatapp/contracts';
 import { AppButton, AppText, Divider } from '../components/primitives';
 import { LoadingState } from '../components/feedback';
@@ -127,17 +128,11 @@ export function MembersScreen({ id }: { id: string }) {
                 kind="quiet"
                 disabled={waiting}
                 onPress={() =>
-                  Alert.alert(
+                  confirmAction(
                     'Remove member?',
                     `${member.displayName} will lose access to this conversation.`,
-                    [
-                      { text: 'Cancel', style: 'cancel' },
-                      {
-                        text: 'Remove',
-                        style: 'destructive',
-                        onPress: () => void change(member, null),
-                      },
-                    ],
+                    'Remove',
+                    () => void change(member, null),
                   )
                 }
               />
