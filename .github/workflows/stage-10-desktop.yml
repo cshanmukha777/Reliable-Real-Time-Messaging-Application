@@ -3,7 +3,7 @@ name: ChatApp desktop
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, demo/cloud-desktop-build]
   workflow_dispatch:
 
 permissions:
@@ -15,8 +15,8 @@ concurrency:
 
 env:
   CI: 'true'
-  EXPO_PUBLIC_API_BASE_URL: ${{ vars.CHATAPP_DESKTOP_API_ORIGIN || 'http://127.0.0.1:3000' }}
-  CHATAPP_DESKTOP_SERVICE_ORIGINS: ${{ vars.CHATAPP_DESKTOP_STORAGE_ORIGINS }}
+  EXPO_PUBLIC_API_BASE_URL: https://chatapp-capstone-demo-api.onrender.com
+  CHATAPP_DESKTOP_SERVICE_ORIGINS: ''
 
 jobs:
   renderer:
@@ -124,7 +124,7 @@ jobs:
         run: bash scripts/inspect-mac.sh "${{ matrix.executable }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: chatapp-macos-${{ matrix.arch }}-evaluation
+          name: chatapp-macos-${{ matrix.arch }}-cloud-demo
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.txt
