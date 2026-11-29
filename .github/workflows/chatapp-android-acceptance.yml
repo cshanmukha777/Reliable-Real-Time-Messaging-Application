@@ -152,10 +152,21 @@ jobs:
               api(route, 'POST', message(initial), peer_token)
               adb('shell', 'am', 'start', '-W', '-n', 'com.cshanmukha777.chatapp/.MainActivity')
               field('Email', email)
+              find('email entered correctly', lambda n: n.get('class') == 'android.widget.EditText' and n.get('text') == email)
               field('Password', password)
               adb('shell', 'input', 'keyevent', '4')
               button('Sign in')
-              tap(find('hosted inbox conversation', lambda n: n.get('clickable') == 'true' and peer_name in n.get('content-desc', '')))
+              message_labels = ['Check your email and password.', 'Too many attempts.', 'Couldn’t complete the request.', 'Enter a valid email address.', 'Use 12–128 characters.', 'Check the information you entered.']
+              def inbox_or_auth_error(n):
+                  values = n.get('text', '') + ' ' + n.get('content-desc', '')
+                  return 'Search conversations' in values or 'No conversations yet' in values or any(x in values for x in message_labels)
+              observed = find('sign-in outcome or inbox', inbox_or_auth_error)
+              values = observed.get('text', '') + ' ' + observed.get('content-desc', '')
+              for label in message_labels:
+                  if label in values:
+                      raise RuntimeError('Android sign-in displayed: ' + label)
+              print('PASS: signed APK installed and reached the authenticated inbox', flush=True)
+              tap(find('seeded hosted inbox conversation', lambda n: n.get('clickable') == 'true' and any(x in n.get('content-desc', '') for x in (peer_name, initial))))
               visible(initial)
               print('PASS: signed APK installed, signed in, and loaded hosted message history', flush=True)
               outbound = 'AndroidOutgoing' + tag
