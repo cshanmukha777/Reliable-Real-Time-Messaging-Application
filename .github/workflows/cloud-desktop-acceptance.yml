@@ -1,0 +1,75 @@
+name: ChatApp hosted desktop acceptance
+
+on:
+  push:
+    branches: [demo/submission-acceptance]
+
+permissions:
+  contents: read
+
+jobs:
+  mac-hosted:
+    name: macOS Electron against hosted staging
+    runs-on: macos-15
+    timeout-minutes: 18
+    env:
+      CI: 'true'
+      EXPO_PUBLIC_API_BASE_URL: https://chatapp-capstone-demo-api.onrender.com
+      EXPO_PUBLIC_DESKTOP_TEST_DIAGNOSTICS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@11.19.1
+      - run: npm ci --include=dev
+      - run: npm run build -w @chatapp/desktop
+      - name: Confirm the hosted API and scope the test to synthetic data
+        run: |
+          sw_vers -productVersion
+          uname -m
+          git rev-parse --short HEAD
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 2 --max-time 80 \
+            "$EXPO_PUBLIC_API_BASE_URL/v1/health/ready" | node -e '
+            let body = "";
+            process.stdin.on("data", chunk => body += chunk);
+            process.stdin.on("end", () => {
+              const status = JSON.parse(body);
+              if (status.status !== "ok" || status.database !== "available") process.exit(1);
+            });'
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const file = 'apps/desktop/scripts/interop.cjs';
+          const input = fs.readFileSync(file, 'utf8');
+          const target = "const api = 'http://127.0.0.1:3000/v1';";
+          const origin = process.env.EXPO_PUBLIC_API_BASE_URL;
+          assert.equal(origin, 'https://chatapp-capstone-demo-api.onrender.com');
+          assert(input.includes(target));
+          const output = input
+            .replace(target, 'const api = ' + JSON.stringify(origin + '/v1') + ';')
+            .replaceAll('@example.com', '@example.test')
+            .replace('AbortSignal.timeout(5000)', 'AbortSignal.timeout(35000)')
+            .replace('Local peer POST', 'Hosted peer POST')
+            .replace("      await enter(window, 'Message', queued);", [
+              "      await window.call('Network.setBlockedURLs', { urls: [" + JSON.stringify(origin + '/*') + "] });",
+              "      await waitFor('Chromium offline state', () => window.evaluate('navigator.onLine === false'));",
+              "      await enter(window, 'Message', queued);",
+            ].join('\n'))
+            .replace("      await window.click(send);", [
+              "      await window.click(send);",
+              "      let statusObserved = false;",
+              "      try {",
+            ].join('\n'))
+            .replace("      await enter(window, 'Message', draft);", [
+              "        statusObserved = true;",
+              "      } finally {",
+              "        if (!statusObserved) console.log('Offline UI diagnostic:', await window.evaluate('JSON.stringify({ online: navigator.onLine, text: document.body.innerText.slice(-900), labels: [...document.querySelectorAll(\"[aria-label]\")].map(el=>el.getAttribute(\"aria-label\")).slice(-28) })'));",
+              "      }",
+              "      await enter(window, 'Message', draft);",
+            ].join('\n'));
+          fs.writeFileSync(file, output);
+          NODE
+      - name: Verify live text, offline outbox, draft persistence and one delivery after relaunch
+        run: npm run test:interop -w @chatapp/desktop
