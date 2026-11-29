@@ -33,13 +33,26 @@ jobs:
           test -x "$sdk/emulator/emulator" || "$sdkmanager" --sdk_root="$sdk" emulator
           "$sdkmanager" --sdk_root="$sdk" "$img"
           echo no | "$cmd/avdmanager" create avd --force --name ChatAppAcceptance --package "$img"
-          emulator -avd ChatAppAcceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/chatapp-emulator.log" 2>&1 &
-          adb wait-for-device
-          for attempt in $(seq 1 75); do
-            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+          log="$RUNNER_TEMP/chatapp-emulator.log"
+          trap 'code=$?; if [ "$code" -ne 0 ]; then tail -120 "$log" 2>/dev/null || true; adb devices -l || true; fi; exit "$code"' EXIT
+          emulator -version
+          emulator -accel-check
+          adb start-server
+          emulator -avd ChatAppAcceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -feature -Vulkan -cores 2 -memory 2048 -verbose > "$log" 2>&1 &
+          emu=$!
+          ready=0
+          for attempt in $(seq 1 50); do
+            if ! kill -0 "$emu" 2>/dev/null; then
+              echo 'Emulator exited before Android became ready'
+              exit 1
+            fi
+            if [ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              ready=1
+              break
+            fi
             sleep 3
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$ready" = 1
           adb shell input keyevent 82
           adb install apk/ChatApp-0.2.0-android.apk
       - name: Verify hosted sign-in and two-way delivery with synthetic accounts
