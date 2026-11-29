@@ -32,7 +32,16 @@ jobs:
           printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
           test -x "$sdk/emulator/emulator" || "$sdkmanager" --sdk_root="$sdk" emulator
           "$sdkmanager" --sdk_root="$sdk" "$img"
-          echo no | "$cmd/avdmanager" create avd --force --name ChatAppAcceptance --package "$img"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/chatapp-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/chatapp-android-user"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          avd="$ANDROID_AVD_HOME/ChatAppAcceptance"
+          echo no | "$cmd/avdmanager" create avd --force --name ChatAppAcceptance --path "$avd.avd" --package "$img"
+          test -f "$avd.avd/config.ini"
+          if [ ! -f "$avd.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\n' "$avd.avd" > "$avd.ini"
+          fi
+          emulator -list-avds | grep -Fx ChatAppAcceptance
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon0 libx11-xcb1 libxcb-cursor0 libfontconfig1
           ldd "$sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64" | grep 'not found' || true
